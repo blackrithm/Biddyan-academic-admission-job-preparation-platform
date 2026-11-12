@@ -13,6 +13,7 @@ import '../models/models.dart';
 import '../providers/providers.dart';
 import '../services/services.dart';
 import '../widgets/brand_navigation.dart';
+import 'home_screen.dart' show DashboardSectionTitle;
 
 const _preparationCategories = <(String, IconData)>[
   ('SSC', FontAwesomeIcons.school),
@@ -26,7 +27,7 @@ const _preparationCategories = <(String, IconData)>[
   ('বার কাউন্সিল', FontAwesomeIcons.scaleBalanced),
   ('ব্যাংক জব', FontAwesomeIcons.buildingColumns),
   ('সরকারি চাকরি', FontAwesomeIcons.landmark),
-  ('নন-ক্যাডার', FontAwesomeIcons.userTie),
+  ('Class 1-8', FontAwesomeIcons.child),
 ];
 
 final _preparationTopicNames = _preparationCategories
@@ -37,6 +38,7 @@ void _openPreparationCategory(BuildContext context, String title) {
   final category = switch (title) {
     'BCS প্রস্তুতি' => 'BCS',
     'ব্যাংক জব' => 'Bank',
+    'Class 1-8' => 'Class1-8',
     _ => title,
   };
   context.push('/subject-catalog?category=${Uri.encodeComponent(category)}');
@@ -89,55 +91,97 @@ class _MobileDashboardState extends ConsumerState<MobileDashboard> {
       const _ProfilePage(),
     ];
 
-    return Scaffold(
-      appBar: BrandHeader(
-        menuOpen: _drawerOpen,
-        onMenu: (context) {
-          if (_drawerOpen) {
-            Navigator.of(context).pop();
-          } else {
-            Scaffold.of(context).openDrawer();
-          }
-        },
-        onNotification: () => context.push('/notifications'),
-      ),
-      drawer: DashboardDrawer(
-        profile: _sidebarProfile,
-        isGuest: ref.watch(authNotifierProvider).user == null,
-        isAdmin: ref.watch(authNotifierProvider).user?.role == 'admin',
-        onAccount: () => context.push('/account'),
-        onLogout: () => ref.read(authNotifierProvider.notifier).logout(),
-        onNavigate: (index) {
-          Navigator.pop(context);
-          setState(() => _selectedIndex = index);
-        },
-      ),
-      onDrawerChanged: (isOpen) => setState(() => _drawerOpen = isOpen),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1100),
-            child: pages[_selectedIndex],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktop = constraints.maxWidth >= 900;
+
+        if (isDesktop) {
+          return Scaffold(
+            backgroundColor: AppConstants.background,
+            appBar: BrandHeader(
+              menuOpen: _drawerOpen,
+              onMenu: (context) {
+                if (_drawerOpen) {
+                  Navigator.of(context).pop();
+                } else {
+                  Scaffold.of(context).openDrawer();
+                }
+              },
+              onNotification: () => context.push('/notifications'),
+            ),
+            drawer: DashboardDrawer(
+              profile: _sidebarProfile,
+              isGuest: ref.watch(authNotifierProvider).user == null,
+              isAdmin: ref.watch(authNotifierProvider).user?.role == 'admin',
+              onAccount: () => context.push('/account'),
+              onLogout: () => ref.read(authNotifierProvider.notifier).logout(),
+              onNavigate: (index) {
+                Navigator.pop(context);
+                setState(() => _selectedIndex = index);
+              },
+            ),
+            onDrawerChanged: (isOpen) => setState(() => _drawerOpen = isOpen),
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1200),
+                  child: pages[_selectedIndex],
+                ),
+              ),
+            ),
+          );
+        }
+
+        return Scaffold(
+          appBar: BrandHeader(
+            menuOpen: _drawerOpen,
+            onMenu: (context) {
+              if (_drawerOpen) {
+                Navigator.of(context).pop();
+              } else {
+                Scaffold.of(context).openDrawer();
+              }
+            },
+            onNotification: () => context.push('/notifications'),
           ),
-        ),
-      ),
-      bottomNavigationBar: BrandBottomNavigation(
-        selectedIndex: _selectedIndex == 2 ? 4 : 0,
-        onSelected: (index) {
-          if (index == 0) {
-            setState(() => _selectedIndex = 0);
-          } else {
-            BrandBottomNavigation.navigate(context, index);
-          }
-        },
-      ),
+          drawer: DashboardDrawer(
+            profile: _sidebarProfile,
+            isGuest: ref.watch(authNotifierProvider).user == null,
+            isAdmin: ref.watch(authNotifierProvider).user?.role == 'admin',
+            onAccount: () => context.push('/account'),
+            onLogout: () => ref.read(authNotifierProvider.notifier).logout(),
+            onNavigate: (index) {
+              Navigator.pop(context);
+              setState(() => _selectedIndex = index);
+            },
+          ),
+          onDrawerChanged: (isOpen) => setState(() => _drawerOpen = isOpen),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: pages[_selectedIndex],
+              ),
+            ),
+          ),
+          bottomNavigationBar: BrandBottomNavigation(
+            selectedIndex: _selectedIndex == 2 ? 4 : 0,
+            onSelected: (index) {
+              if (index == 0) {
+                setState(() => _selectedIndex = 0);
+              } else {
+                BrandBottomNavigation.navigate(context, index);
+              }
+            },
+          ),
+        );
+      },
     );
   }
 }
 
 class PreparationScreen extends StatelessWidget {
   const PreparationScreen({super.key});
-
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
@@ -178,16 +222,40 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
 
   @override
   Widget build(BuildContext context) {
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 720) {
+            return _buildDesktopDashboard(context, constraints.maxWidth);
+          }
+          return _buildMobileDashboard();
+        },
+      ),
+    );
+  }
+
+  Widget _buildMobileDashboard() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 24),
       children: [
+        const KnowledgeBooster(),
+        const SizedBox(height: 20),
         _SectionTitle(title: 'পরীক্ষা সেকশন', color: AppConstants.primary),
         const SizedBox(height: 8),
         Card(
           child: ListTile(
             leading: const Icon(Icons.event_note, color: AppConstants.primary),
-            title: const Text('Exam Calendar'),
-            subtitle: const Text('Live, upcoming ও past exam দেখুন'),
+            title: const Row(
+              children: [
+                Expanded(
+                  child: Text('Exam Calendar', maxLines: 1),
+                ),
+                SizedBox(width: 8),
+                _LiveBadge(),
+              ],
+            ),
+            subtitle: const Text('Live, Upcoming ও Past exams'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/exam-calendar'),
           ),
@@ -200,16 +268,22 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
               backgroundColor: AppConstants.primary,
               child: Icon(Icons.auto_graph, color: Colors.white),
             ),
-            title: const Text('Make Dynamic Exam',
-                style: TextStyle(fontWeight: FontWeight.w800)),
+            title: const Row(
+              children: [
+                Expanded(
+                  child: Text('Make Dynamic Exam',
+                      style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+                SizedBox(width: 8),
+                _UnlimitedBadge(),
+              ],
+            ),
             subtitle: const Text(
-                'নিজের মতো এক্সাম বানান, পরীক্ষা দিন, এক্সাম বন্ধুদের শেয়ার করে লিডারবোর্ডে র‍্যাঙ্ক দেখুন! '),
+                'নিজের মতো এক্সাম দিন, বন্ধুদের শেয়ার করে লিডারবোর্ডে র‍্যাঙ্ক দেখুন!'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _openExamCreator,
           ),
         ),
-        const SizedBox(height: 8),
-        _SectionTitle(title: 'এক্সাম ব্যাচ', color: AppConstants.primary),
         const SizedBox(height: 8),
         Card(
           color: const Color(0xFFE8F3F1),
@@ -218,21 +292,639 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
               backgroundColor: AppConstants.primary,
               child: Icon(Icons.groups_outlined, color: Colors.white),
             ),
-            title: const Text('ফ্রি এক্সাম ব্যাচে যোগ দিন',
-                style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle:
-                const Text('ব্যাচভিত্তিক রুটিনে বিভিন্ন ধরনের পরীক্ষা দিন'),
+            title: const Row(
+              children: [
+                Expanded(
+                  child: Text('এক্সাম ব্যাচে যোগ দিন',
+                      style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+                SizedBox(width: 8),
+                _FreeBadge(),
+              ],
+            ),
+            subtitle: const Text('ব্যাচভিত্তিক রুটিনে বিভিন্ন  পরীক্ষা দিন'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/exam-batches'),
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 8),
+        Card(
+          color: const Color(0xFFE8F3F1),
+          child: ListTile(
+            leading: const CircleAvatar(
+              backgroundColor: AppConstants.primary,
+              child: Icon(Icons.play_circle_outline, color: Colors.white),
+            ),
+            title: const Row(
+              children: [
+                Expanded(
+                  child: Text('ভিডিও কোর্স',
+                      style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+                SizedBox(width: 8),
+                _FreeBadge(),
+              ],
+            ),
+            subtitle:
+                const Text('ভিডিও লেসন, নোট ও মডিউলসহ সাজানো কোর্স দেখুন'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/courses'),
+          ),
+        ),
         _SectionTitle(
             title: 'সেলফ স্টাডি & প্রশ্নব্যাংক', color: AppConstants.primary),
         const SizedBox(height: 8),
         _FeatureGrid(
           items: _preparationCategories,
           onTap: (title) => _openPreparationCategory(context, title),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDesktopDashboard(BuildContext context, double width) {
+    final studyContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const KnowledgeBooster(),
+        const SizedBox(height: 24),
+        _SectionTitle(
+          title: 'সেলফ স্টাডি & প্রশ্নব্যাংক',
+          color: AppConstants.primary,
+        ),
+        const SizedBox(height: 10),
+        _FeatureGrid(
+          items: _preparationCategories,
+          onTap: (title) => _openPreparationCategory(context, title),
+        ),
+      ],
+    );
+
+    final examContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionTitle(title: 'পরীক্ষা সেকশন', color: AppConstants.primary),
+        const SizedBox(height: 10),
+        _DesktopActionCard(
+          icon: Icons.event_note_outlined,
+          title: 'Exam Calendar',
+          subtitle: 'Live, upcoming ও past exam দেখুন',
+          isLive: true,
+          onTap: () => context.push('/exam-calendar'),
+        ),
+        const SizedBox(height: 10),
+        _DesktopActionCard(
+          icon: Icons.auto_graph,
+          title: 'Make Dynamic Exam',
+          subtitle: 'নিজের মতো পরীক্ষা তৈরি করে বন্ধুদের সঙ্গে শেয়ার করুন',
+          isUnlimited: true,
+          accent: AppConstants.accent,
+          onTap: _openExamCreator,
+        ),
+        const SizedBox(height: 10),
+        _DesktopActionCard(
+          icon: Icons.groups_outlined,
+          title: 'এক্সাম ব্যাচে যোগ দিন',
+          subtitle: 'ব্যাচভিত্তিক রুটিনে বিভিন্ন ধরনের পরীক্ষা দিন',
+          isFree: true,
+          onTap: () => context.push('/exam-batches'),
+        ),
+        const SizedBox(height: 10),
+        _DesktopActionCard(
+          icon: Icons.play_circle_outline,
+          title: 'ভিডিও কোর্স',
+          subtitle: 'ভিডিও লেসন, নোট ও মডিউলসহ সাজানো কোর্স দেখুন',
+          isFree: true,
+          accent: AppConstants.accent,
+          onTap: () => context.push('/courses'),
+        ),
+        const SizedBox(height: 18),
+      ],
+    );
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(32, 28, 32, 40),
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+          decoration: BoxDecoration(
+            color: AppConstants.primary,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x1A00343A),
+                blurRadius: 22,
+                offset: Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'আপনার প্রস্তুতি, এক জায়গায়',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'পড়ুন, অনুশীলন করুন, আর নিজের অগ্রগতি যাচাই করুন।',
+                      style: TextStyle(
+                        color: Color(0xFFD8E8E6),
+                        fontSize: 15,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: _openExamCreator,
+                      icon: const Icon(Icons.add),
+                      label: const Text('পরীক্ষা তৈরি করুন'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppConstants.primary,
+                        minimumSize: const Size(210, 48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 24),
+              Container(
+                width: 116,
+                height: 116,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF24575A),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: const Icon(
+                  Icons.auto_stories_outlined,
+                  color: Colors.white,
+                  size: 56,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 36),
+        if (width >= 1020)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 6, child: studyContent),
+              const SizedBox(width: 32),
+              Expanded(flex: 5, child: examContent),
+            ],
+          )
+        else ...[
+          examContent,
+          const SizedBox(height: 28),
+          studyContent,
+        ],
+      ],
+    );
+  }
+}
+
+class _DesktopActionCard extends StatelessWidget {
+  const _DesktopActionCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.isLive = false,
+    this.isFree = false,
+    this.isUnlimited = false,
+    this.accent = AppConstants.primary,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool isLive;
+  final bool isFree;
+  final bool isUnlimited;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: accent),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF24383A),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          if (isLive) ...[
+                            const SizedBox(width: 8),
+                            const _LiveBadge(),
+                          ],
+                          if (isFree) ...[
+                            const SizedBox(width: 8),
+                            const _FreeBadge(),
+                          ],
+                          if (isUnlimited) ...[
+                            const SizedBox(width: 8),
+                            const _UnlimitedBadge(),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppConstants.mutedText,
+                          fontSize: 12,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.chevron_right, color: accent),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _LiveBadge extends StatelessWidget {
+  const _LiveBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFECEB),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 7,
+              height: 7,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0xFFD92D27),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+            SizedBox(width: 5),
+            Text(
+              'LIVE',
+              style: TextStyle(
+                color: Color(0xFFD92D27),
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _FreeBadge extends StatelessWidget {
+  const _FreeBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE8F5E9),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 7,
+              height: 7,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0xFF2E7D32),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+            SizedBox(width: 5),
+            Text(
+              'FREE',
+              style: TextStyle(
+                color: Color(0xFF2E7D32),
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _UnlimitedBadge extends StatelessWidget {
+  const _UnlimitedBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFECEB),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 7,
+              height: 7,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0xFFD92D27),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+            SizedBox(width: 5),
+            Text(
+              'UNLIMITED',
+              style: TextStyle(
+                color: Color(0xFFD92D27),
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class KnowledgeBooster extends StatelessWidget {
+  const KnowledgeBooster({super.key});
+
+  static const _items = <({
+    String title,
+    String? category,
+    String? route,
+    IconData icon,
+    bool important,
+  })>[
+    (
+      title: 'Vocabulary',
+      category: null,
+      route: '/vocabulary',
+      icon: Icons.auto_stories_outlined,
+      important: false,
+    ),
+    (
+      title: 'English Booster',
+      category: null,
+      route: '/english-list',
+      icon: Icons.psychology_outlined,
+      important: false,
+    ),
+    (
+      title: 'Translation',
+      category: null,
+      route: '/translation',
+      icon: Icons.translate_outlined,
+      important: false,
+    ),
+    (
+      title: 'Maps',
+      category: null,
+      route: '/maps',
+      icon: Icons.public_outlined,
+      important: true,
+    ),
+    (
+      title: 'কারেন্ট অ্যাফেয়ার্স',
+      category: null,
+      route: '/current-affairs',
+      icon: Icons.newspaper_outlined,
+      important: false,
+    ),
+    (
+      title: 'ব্যাকরণ',
+      category: null,
+      route: '/grammar',
+      icon: Icons.menu_book_outlined,
+      important: false,
+    ),
+    (
+      title: 'IQ Test',
+      category: null,
+      route: '/iq-test',
+      icon: Icons.psychology_outlined,
+      important: false,
+    ),
+    (
+      title: 'IELTS',
+      category: null,
+      route: '/ielts',
+      icon: Icons.school_outlined,
+      important: false,
+    ),
+    (
+      title: 'বেসিক ম্যাথ',
+      category: null,
+      route: '/basic-math',
+      icon: Icons.calculate_outlined,
+      important: false,
+    ),
+    (
+      title: 'চাকরির বিজ্ঞপ্তি',
+      category: null,
+      route: '/publications?type=job',
+      icon: Icons.work_history_outlined,
+      important: true,
+    ),
+    (
+      title: 'পরীক্ষার রুটিন',
+      category: null,
+      route: '/publications?type=routine',
+      icon: Icons.calendar_month_outlined,
+      important: false,
+    ),
+    (
+      title: 'রিয়েল ভাইভা',
+      category: null,
+      route: '/vivas',
+      icon: Icons.record_voice_over_outlined,
+      important: false,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final columns = MediaQuery.sizeOf(context).width >= 560 ? 6 : 4;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const DashboardSectionTitle(
+          title: 'Knowledge Booster',
+          backgroundColor: AppConstants.primary,
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 700),
+            child: GridView.builder(
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _items.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: columns == 4 ? 1.3 : 1.18,
+              ),
+              itemBuilder: (context, index) {
+                final item = _items[index];
+                return Tooltip(
+                  message: item.title,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () async {
+                      final route = item.route;
+                      if (route != null) {
+                        context.push(route);
+                        return;
+                      }
+                      context.push(
+                        '/subject-catalog?category=${Uri.encodeComponent(item.category!)}',
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFAFAFA),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFD8D8D8)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.025),
+                            blurRadius: 5,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Stack(
+                        children: [
+                          if (item.important)
+                            Positioned(
+                              top: 0,
+                              right: 0,
+                              child: Container(
+                                width: 10,
+                                height: 10,
+                                decoration: const BoxDecoration(
+                                  color: AppConstants.accent,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Color(0x66D9342B),
+                                      blurRadius: 7,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          Align(
+                            alignment: Alignment.center,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 26,
+                                  height: 26,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE8F5FC),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(
+                                    item.icon,
+                                    color: const Color(0xFF2878A5),
+                                    size: 16,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Flexible(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 2),
+                                    child: Text(
+                                      item.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: Color(0xFF202020),
+                                        fontSize: 9,
+                                        height: 1.05,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ],
     );
@@ -567,7 +1259,7 @@ class _QuestionBankSectionState extends State<_QuestionBankSection> {
     'বার কাউন্সিল',
     'ব্যাংক জব',
     'সরকারি চাকরি',
-    'নন-ক্যাডার',
+    'Class 1-8',
     'ভর্তি পরীক্ষা',
   ];
 
@@ -661,6 +1353,7 @@ class _QuestionBankSectionState extends State<_QuestionBankSection> {
     final aliases = <String, String>{
       'BCS প্রস্তুতি': 'BCS',
       'ব্যাংক জব': 'Bank',
+      'Class 1-8': 'Class1-8',
     };
     final target = (aliases[categoryName] ?? categoryName).toLowerCase();
     final topicIds = <String>{};
@@ -703,30 +1396,8 @@ class _SectionTitle extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x2200343A),
-              blurRadius: 8,
-              offset: Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Text(
-          title,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      );
+  Widget build(BuildContext context) =>
+      DashboardSectionTitle(title: title, backgroundColor: color);
 }
 
 class _FeatureGrid extends StatelessWidget {
@@ -1566,6 +2237,7 @@ class DashboardDrawer extends ConsumerWidget {
     this.onNavigate,
     this.onAccount,
     this.onLogout,
+    this.embedded = false,
   });
   final UserProfile? profile;
   final bool? isGuest;
@@ -1573,6 +2245,7 @@ class DashboardDrawer extends ConsumerWidget {
   final ValueChanged<int>? onNavigate;
   final VoidCallback? onAccount;
   final VoidCallback? onLogout;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1613,291 +2286,310 @@ class DashboardDrawer extends ConsumerWidget {
       );
     }
 
-    return Drawer(
-      width: width > 420 ? 380 : width * 0.9,
-      backgroundColor: const Color(0xFFF4F7F6),
-      child: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(18, 12, 14, 18),
-              decoration: const BoxDecoration(
-                color: AppConstants.primary,
-                borderRadius:
-                    BorderRadius.only(bottomRight: Radius.circular(24)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 25,
-                        backgroundColor: const Color(0xFFDCEDEC),
-                        backgroundImage:
-                            imageUrl == null ? null : NetworkImage(imageUrl),
-                        child: imageUrl == null
-                            ? const Icon(Icons.person_outline,
-                                color: AppConstants.primary, size: 28)
-                            : null,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+    final content = SafeArea(
+      child: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(18, 12, 14, 18),
+            decoration: const BoxDecoration(
+              color: AppConstants.primary,
+              borderRadius: BorderRadius.only(bottomRight: Radius.circular(24)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 25,
+                      backgroundColor: const Color(0xFFDCEDEC),
+                      backgroundImage:
+                          imageUrl == null ? null : NetworkImage(imageUrl),
+                      child: imageUrl == null
+                          ? const Icon(Icons.person_outline,
+                              color: AppConstants.primary, size: 28)
+                          : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800)),
+                          if (phone.isNotEmpty)
+                            Text(phone,
                                 style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800)),
-                            if (phone.isNotEmpty)
-                              Text(phone,
-                                  style: const TextStyle(
-                                      color: Color(0xFFCCE0DE), fontSize: 12)),
-                            if (signedInAsGuest)
-                              const Text(
-                                  'শেখা শুরু করতে আপনার অ্যাকাউন্টে প্রবেশ করুন',
-                                  maxLines: 2,
-                                  style: TextStyle(
-                                      color: Color(0xFFCCE0DE), fontSize: 11)),
-                          ],
+                                    color: Color(0xFFCCE0DE), fontSize: 12)),
+                          if (signedInAsGuest)
+                            const Text(
+                                'শেখা শুরু করতে আপনার অ্যাকাউন্টে প্রবেশ করুন',
+                                maxLines: 2,
+                                style: TextStyle(
+                                    color: Color(0xFFCCE0DE), fontSize: 11)),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Profile settings',
+                      onPressed: () => navigate('/profile/settings'),
+                      icon: const Icon(Icons.settings_outlined,
+                          color: Colors.white),
+                    ),
+                    IconButton(
+                      tooltip: 'মেনু বন্ধ করুন',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, color: Colors.white),
+                    ),
+                  ],
+                ),
+                if (preparationTypes.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final type in preparationTypes.take(2))
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                              color: const Color(0xFF24575A),
+                              borderRadius: BorderRadius.circular(16)),
+                          child: Text(type,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600)),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'Profile settings',
-                        onPressed: () => navigate('/profile/settings'),
-                        icon: const Icon(Icons.settings_outlined,
-                            color: Colors.white),
-                      ),
-                      IconButton(
-                        tooltip: 'মেনু বন্ধ করুন',
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close, color: Colors.white),
-                      ),
                     ],
                   ),
-                  if (preparationTypes.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final type in preparationTypes.take(2))
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                                color: const Color(0xFF24575A),
-                                borderRadius: BorderRadius.circular(16)),
-                            child: Text(type,
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600)),
-                          ),
-                      ],
-                    ),
-                  ],
-                  if (signedInAsGuest) ...[
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          if (onAccount != null) {
-                            onAccount!();
-                          } else {
-                            context.push('/account');
-                          }
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: AppConstants.primary,
-                          minimumSize: const Size.fromHeight(42),
-                        ),
-                        icon: const Icon(Icons.login),
-                        label: const Text('Sign up / Login'),
-                      ),
-                    ),
-                  ],
                 ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
-                children: [
-                  const _DrawerSectionLabel('শেখা ও প্রস্তুতি'),
-                  _DrawerMenuItem(
-                    icon: Icons.home_outlined,
-                    title: 'ড্যাশবোর্ড',
-                    onTap: () {
-                      if (onNavigate != null) {
-                        onNavigate!(2);
-                      } else {
-                        navigate('/profile');
-                      }
-                    },
-                  ),
-                  _DrawerMenuItem(
-                      icon: Icons.auto_awesome_outlined,
-                      title: 'Bidwaan AI',
-                      onTap: () => navigate('/biddyan-ai')),
-                  _DrawerMenuItem(
-                      icon: Icons.groups_outlined,
-                      title: 'এক্সাম ব্যাচ',
-                      onTap: () => navigate('/exam-batches')),
-                  _DrawerMenuItem(
-                      icon: Icons.calendar_month_outlined,
-                      title: 'এক্সাম ক্যালেন্ডার',
-                      onTap: () => navigate('/exam-calendar')),
-                  _DrawerMenuItem(
-                      icon: Icons.menu_book_outlined,
-                      title: 'সেলফ স্টাডি & প্রশ্নব্যাংক',
-                      onTap: () => navigate('/preparation')),
-                  _DrawerMenuItem(
-                    icon: Icons.auto_fix_high_outlined,
-                    title: 'Make Dynamic Exam',
-                    onTap: () {
-                      if (signedInAsGuest) {
+                if (signedInAsGuest) ...[
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () {
                         Navigator.pop(context);
                         if (onAccount != null) {
                           onAccount!();
                         } else {
                           context.push('/account');
                         }
-                      } else {
-                        navigate('/subject-catalog?create=1');
-                      }
-                    },
-                  ),
-                  _DrawerMenuItem(
-                      icon: Icons.library_books_outlined,
-                      title: 'বই ও রিসোর্স',
-                      onTap: () => navigate('/books')),
-                  _DrawerMenuItem(
-                      icon: Icons.edit_calendar_outlined,
-                      title: 'রুটিন / Study Plan',
-                      onTap: () => navigate('/routine')),
-                  _DrawerMenuItem(
-                      icon: Icons.forum_outlined,
-                      title: 'Group Study',
-                      onTap: () => showComingSoon('Group Study')),
-                  const SizedBox(height: 8),
-                  const Divider(height: 1, indent: 12, endIndent: 12),
-                  const SizedBox(height: 12),
-                  const _DrawerSectionLabel('সহায়তা ও তথ্য'),
-                  _DrawerMenuItem(
-                      icon: Icons.support_agent_outlined,
-                      title: 'Contact Support',
-                      onTap: () => showComingSoon('Contact Support')),
-                  _DrawerMenuItem(
-                      icon: Icons.info_outline,
-                      title: 'About Us',
-                      onTap: () => showComingSoon('About Us')),
-                  _DrawerMenuItem(
-                      icon: Icons.fact_check_outlined,
-                      title: 'Terms & Conditions',
-                      onTap: () => showComingSoon('Terms & Conditions')),
-                  _DrawerMenuItem(
-                      icon: Icons.help_outline,
-                      title: 'FAQs',
-                      onTap: () => showComingSoon('FAQs')),
-                  _DrawerMenuItem(
-                      icon: Icons.privacy_tip_outlined,
-                      title: 'Privacy Policy',
-                      onTap: () => showComingSoon('Privacy Policy')),
-                  _DrawerMenuItem(
-                      icon: Icons.gpp_good_outlined,
-                      title: 'Disclaimer',
-                      onTap: () => showComingSoon('Disclaimer')),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: Color(0xFFE3EAE9))),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      if (adminUser)
-                        _DrawerFooterAction(
-                          icon: Icons.admin_panel_settings_outlined,
-                          label: 'Admin Panel',
-                          onTap: () => navigate('/admin'),
-                        ),
-                      if (!signedInAsGuest)
-                        _DrawerFooterAction(
-                          icon: Icons.logout,
-                          label: 'Logout',
-                          onTap: () {
-                            Navigator.pop(context);
-                            if (onLogout != null) {
-                              onLogout!();
-                            } else {
-                              ref.read(authNotifierProvider.notifier).logout();
-                            }
-                          },
-                          destructive: true,
-                        ),
-                      _DrawerFooterAction(
-                        icon: Icons.person_add_alt_1,
-                        label: 'Invite friend',
-                        onTap: copyInviteLink,
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppConstants.primary,
+                        minimumSize: const Size.fromHeight(42),
                       ),
-                    ],
-                  ),
-                  const Divider(height: 18),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text('আমাদের সাথে যুক্ত থাকুন',
-                          style: TextStyle(
-                              fontSize: 11, color: AppConstants.mutedText)),
-                      const SizedBox(width: 6),
-                      _SocialButton(
-                          icon: FontAwesomeIcons.facebook,
-                          color: const Color(0xFF1877F2),
-                          url: Uri.parse('https://www.facebook.com/'),
-                          label: 'Facebook'),
-                      _SocialButton(
-                          icon: FontAwesomeIcons.youtube,
-                          color: const Color(0xFFFF0000),
-                          url: Uri.parse('https://www.youtube.com/'),
-                          label: 'YouTube'),
-                      _SocialButton(
-                          icon: FontAwesomeIcons.telegram,
-                          color: const Color(0xFF229ED9),
-                          url: Uri.parse('https://t.me/'),
-                          label: 'Telegram'),
-                    ],
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 4),
-                    child: Text('All rights reserved by Softwaid.com | 2026',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            color: AppConstants.mutedText, fontSize: 10)),
+                      icon: const Icon(Icons.login),
+                      label: const Text('Sign up / Login'),
+                    ),
                   ),
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+              children: [
+                const _DrawerSectionLabel('শেখা ও প্রস্তুতি'),
+                _DrawerMenuItem(
+                  icon: Icons.home_outlined,
+                  title: 'ড্যাশবোর্ড',
+                  onTap: () {
+                    if (onNavigate != null) {
+                      onNavigate!(2);
+                    } else {
+                      navigate('/profile');
+                    }
+                  },
+                ),
+                _DrawerMenuItem(
+                    icon: Icons.work_history_outlined,
+                    title: 'চাকরির বিজ্ঞপ্তি',
+                    onTap: () => navigate('/publications?type=job')),
+                _DrawerMenuItem(
+                    icon: Icons.record_voice_over_outlined,
+                    title: 'রিয়েল ভাইভা',
+                    onTap: () => navigate('/vivas')),
+                _DrawerMenuItem(
+                    icon: Icons.auto_awesome_outlined,
+                    title: 'Bidwaan AI',
+                    onTap: () => navigate('/biddyan-ai')),
+                _DrawerMenuItem(
+                    icon: Icons.groups_outlined,
+                    title: 'এক্সাম ব্যাচ',
+                    onTap: () => navigate('/exam-batches')),
+                _DrawerMenuItem(
+                    icon: Icons.calendar_month_outlined,
+                    title: 'এক্সাম ক্যালেন্ডার',
+                    onTap: () => navigate('/exam-calendar')),
+                _DrawerMenuItem(
+                    icon: Icons.menu_book_outlined,
+                    title: 'সেলফ স্টাডি & প্রশ্নব্যাংক',
+                    onTap: () => navigate('/preparation')),
+                _DrawerMenuItem(
+                  icon: Icons.auto_fix_high_outlined,
+                  title: 'Make Dynamic Exam',
+                  onTap: () {
+                    if (signedInAsGuest) {
+                      Navigator.pop(context);
+                      if (onAccount != null) {
+                        onAccount!();
+                      } else {
+                        context.push('/account');
+                      }
+                    } else {
+                      navigate('/subject-catalog?create=1');
+                    }
+                  },
+                ),
+                _DrawerMenuItem(
+                    icon: Icons.library_books_outlined,
+                    title: 'বই ও রিসোর্স',
+                    onTap: () => navigate('/books')),
+                _DrawerMenuItem(
+                    icon: Icons.edit_calendar_outlined,
+                    title: 'রুটিন / Study Plan',
+                    onTap: () => navigate('/routine')),
+                _DrawerMenuItem(
+                    icon: Icons.forum_outlined,
+                    title: 'Group Study',
+                    onTap: () => showComingSoon('Group Study')),
+                const SizedBox(height: 8),
+                const Divider(height: 1, indent: 12, endIndent: 12),
+                const SizedBox(height: 12),
+                const _DrawerSectionLabel('সহায়তা ও তথ্য'),
+                _DrawerMenuItem(
+                    icon: Icons.support_agent_outlined,
+                    title: 'Contact Support',
+                    onTap: () => showComingSoon('Contact Support')),
+                _DrawerMenuItem(
+                    icon: Icons.info_outline,
+                    title: 'About Us',
+                    onTap: () => showComingSoon('About Us')),
+                _DrawerMenuItem(
+                    icon: Icons.fact_check_outlined,
+                    title: 'Terms & Conditions',
+                    onTap: () => showComingSoon('Terms & Conditions')),
+                _DrawerMenuItem(
+                    icon: Icons.help_outline,
+                    title: 'FAQs',
+                    onTap: () => showComingSoon('FAQs')),
+                _DrawerMenuItem(
+                    icon: Icons.privacy_tip_outlined,
+                    title: 'Privacy Policy',
+                    onTap: () => showComingSoon('Privacy Policy')),
+                _DrawerMenuItem(
+                    icon: Icons.gpp_good_outlined,
+                    title: 'Disclaimer',
+                    onTap: () => showComingSoon('Disclaimer')),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: Color(0xFFE3EAE9))),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    if (adminUser)
+                      _DrawerFooterAction(
+                        icon: Icons.admin_panel_settings_outlined,
+                        label: 'Admin Panel',
+                        onTap: () => navigate('/admin'),
+                      ),
+                    if (!signedInAsGuest)
+                      _DrawerFooterAction(
+                        icon: Icons.logout,
+                        label: 'Logout',
+                        onTap: () {
+                          Navigator.pop(context);
+                          if (onLogout != null) {
+                            onLogout!();
+                          } else {
+                            ref.read(authNotifierProvider.notifier).logout();
+                          }
+                        },
+                        destructive: true,
+                      ),
+                    _DrawerFooterAction(
+                      icon: Icons.person_add_alt_1,
+                      label: 'Invite friend',
+                      onTap: copyInviteLink,
+                    ),
+                  ],
+                ),
+                const Divider(height: 18),
+                const Text(
+                  'আমাদের সাথে যুক্ত থাকুন',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 11, color: AppConstants.mutedText),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _SocialButton(
+                        icon: FontAwesomeIcons.facebook,
+                        color: const Color(0xFF1877F2),
+                        url: Uri.parse('https://www.facebook.com/'),
+                        label: 'Facebook'),
+                    _SocialButton(
+                        icon: FontAwesomeIcons.youtube,
+                        color: const Color(0xFFFF0000),
+                        url: Uri.parse('https://www.youtube.com/'),
+                        label: 'YouTube'),
+                    _SocialButton(
+                      icon: FontAwesomeIcons.instagram,
+                      color: const Color(0xFFE1306C),
+                      url: Uri.parse('https://www.instagram.com/'),
+                      label: 'Instagram'),
+                  ],
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 4),
+                  child: Text('All rights reserved by Softwaid.com | 2026',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: AppConstants.mutedText, fontSize: 10)),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
+    );
+
+    if (embedded) {
+      return Material(
+        color: const Color(0xFFF4F7F6),
+        child: content,
+      );
+    }
+
+    return Drawer(
+      width: width > 420 ? 380 : width * 0.9,
+      backgroundColor: const Color(0xFFF4F7F6),
+      child: content,
     );
   }
 }

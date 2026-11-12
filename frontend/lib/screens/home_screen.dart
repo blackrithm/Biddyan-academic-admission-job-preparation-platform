@@ -53,6 +53,8 @@ class HomeScreen extends ConsumerWidget {
             children: [
               const _PackageBanner(),
               const SizedBox(height: 24),
+              const PublicationHighlights(),
+              const SizedBox(height: 24),
               const _SectionHeader(title: 'সাম্প্রতিক পরীক্ষা'),
               const SizedBox(height: 12),
               examsAsync.when(
@@ -120,6 +122,195 @@ class HomeScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class PublicationHighlights extends StatelessWidget {
+  const PublicationHighlights({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      (
+        title: 'চাকরির বিজ্ঞপ্তি',
+        type: 'job',
+        detail: 'নিয়োগ, যোগ্যতা ও আবেদনের সময়সীমা',
+        icon: Icons.work_history_outlined,
+        accent: Color(0xFFB65338),
+        surface: Color(0xFFFBF0EC),
+      ),
+      (
+        title: 'পরীক্ষার রুটিন',
+        type: 'routine',
+        detail: 'পরীক্ষার তারিখ ও সময়সূচি',
+        icon: Icons.calendar_month_outlined,
+        accent: Color(0xFF287783),
+        surface: Color(0xFFECF5F5),
+      ),
+      (
+        title: 'ফলাফল',
+        type: 'result',
+        detail: 'প্রকাশিত পরীক্ষার ফলাফল',
+        icon: Icons.fact_check_outlined,
+        accent: Color(0xFF567348),
+        surface: Color(0xFFF0F4EC),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 560;
+        const columns = 3;
+        final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DashboardSectionTitle(
+              title: 'চাকরি, রুটিন ও ফলাফল',
+              actionLabel: 'সব প্রকাশনা',
+              onAction: () => context.push('/publications'),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final item in items)
+                  SizedBox(
+                    width: width,
+                    height: compact ? 116 : 148,
+                    child: Material(
+                      color: item.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        onTap: () => context.push(
+                          '/publications?type=${item.type}',
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        child: Padding(
+                          padding: EdgeInsets.all(compact ? 10 : 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(item.icon, color: item.accent, size: compact ? 19 : 22),
+                                  const Spacer(),
+                                  Icon(
+                                    Icons.north_east,
+                                    color: item.accent,
+                                    size: compact ? 15 : 18,
+                                  ),
+                                ],
+                              ),
+                              if (compact)
+                                const SizedBox(height: 8)
+                              else
+                                const Spacer(),
+                              Text(
+                                item.title,
+                                maxLines: compact ? 2 : 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: item.accent,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: compact ? 12 : 16,
+                                  height: 1.15,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                item.detail,
+                                maxLines: compact ? 2 : 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: AppConstants.mutedText,
+                                  fontSize: compact ? 9 : 12,
+                                  height: 1.15,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class DashboardSectionTitle extends StatelessWidget {
+  const DashboardSectionTitle({
+    super.key,
+    required this.title,
+    this.backgroundColor = AppConstants.primary,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String title;
+  final Color backgroundColor;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x2200343A),
+              blurRadius: 8,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        child: SizedBox(
+          height: 32,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: onAction == null ? 8 : 44),
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: title.length > 18 ? 16 : 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (onAction != null)
+                Positioned(
+                  right: 0,
+                  child: SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      tooltip: actionLabel ?? 'সব দেখুন',
+                      onPressed: onAction,
+                      color: Colors.white,
+                      icon: const Icon(Icons.arrow_forward, size: 20),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 }
 
 IconData _categoryIcon(String name) {

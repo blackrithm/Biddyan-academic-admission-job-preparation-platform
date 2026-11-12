@@ -1,7 +1,10 @@
 import { Request, Response } from 'express';
+import { randomUUID } from 'crypto';
 import { pool } from '../config/db';
 import { LeaderboardService } from '../services/leaderboardService';
 import { AuthenticatedRequest } from '../middleware/auth';
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class ExamController {
   static async getAdminResults(req: Request, res: Response) {
@@ -27,20 +30,53 @@ export class ExamController {
   static async updateAdminResult(req: Request, res: Response) {
     const { attemptId } = req.params;
     const { score, correctCount, wrongCount } = req.body;
-    if (score == null || correctCount == null || wrongCount == null) {
-      return res.status(400).json({ error: 'score, correctCount and wrongCount are required' });
+    const parsedScore = Number(score);
+    const parsedCorrectCount = Number(correctCount);
+    const parsedWrongCount = Number(wrongCount);
+    if (score == null || correctCount == null || wrongCount == null ||
+        !Number.isFinite(parsedScore) || parsedScore < 0 || parsedScore > 9999.99 ||
+        !Number.isInteger(parsedCorrectCount) || parsedCorrectCount < 0 ||
+        !Number.isInteger(parsedWrongCount) || parsedWrongCount < 0) {
+      return res.status(400).json({ error: 'Provide a valid non-negative score and answer counts' });
     }
+
+    const client = await pool.connect();
     try {
-      const result = await pool.query(`
+      await client.query('BEGIN');
+      const result = await client.query(`
         UPDATE user_exam_attempts
         SET score = $1, correct_count = $2, wrong_count = $3
         WHERE id = $4
-        RETURNING *;
-      `, [score, correctCount, wrongCount, attemptId]);
-      if (result.rows.length === 0) return res.status(404).json({ error: 'Result not found' });
-      return res.status(200).json(result.rows[0]);
+        RETURNING exam_id;
+      `, [parsedScore, parsedCorrectCount, parsedWrongCount, attemptId]);
+      if (result.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Result not found' });
+      }
+
+      const examId = result.rows[0].exam_id;
+      await client.query(`
+        WITH ranked_attempts AS (
+          SELECT id, RANK() OVER (ORDER BY score DESC, submitted_at ASC)::int AS rank
+          FROM user_exam_attempts
+          WHERE exam_id = $1
+        )
+        UPDATE user_exam_attempts AS attempt
+        SET rank = ranked_attempts.rank
+        FROM ranked_attempts
+        WHERE attempt.id = ranked_attempts.id;
+      `, [examId]);
+      const updated = await client.query(
+        'SELECT * FROM user_exam_attempts WHERE id = $1;',
+        [attemptId],
+      );
+      await client.query('COMMIT');
+      return res.status(200).json(updated.rows[0]);
     } catch (error: any) {
+      await client.query('ROLLBACK');
       return res.status(500).json({ error: error.message });
+    } finally {
+      client.release();
     }
   }
   /**
@@ -199,7 +235,8 @@ export class ExamController {
     const { examId: requestedExamId } = req.params;
     const { userId, answers } = req.body; // answers structure: Array<{ questionId: string, selectedOption: 'A' | 'B' | 'C' | 'D' }>
 
-    if (!userId || !answers || !Array.isArray(answers)) {
+    const authenticatedUserId = (req as AuthenticatedRequest).auth?.userId;
+    if ((!userId && !authenticatedUserId) || !Array.isArray(answers)) {
       return res.status(400).json({ error: 'userId and an array of answers are required' });
     }
 
@@ -248,13 +285,14 @@ export class ExamController {
         await client.query('ROLLBACK');
         return res.status(403).json({ error: 'Batch exam শুধু enrolled শিক্ষার্থীরা নির্ধারিত সময়ে দিতে পারবেন' });
       }
-      const effectiveUserId = (req as AuthenticatedRequest).auth?.userId ?? userId;
+      const requestedUserId =
+        typeof userId === 'string' && UUID_PATTERN.test(userId)
+          ? userId
+          : randomUUID();
+      const effectiveUserId = authenticatedUserId ?? requestedUserId;
 
       // 2. Fetch correct options of questions
       const questionIds = answers.map(a => a.questionId);
-      if (questionIds.length === 0) {
-        throw new Error('Empty answers list provided');
-      }
       const correctAnswersQuery = `
         SELECT q.id, q.correct_option, q.explanation
         FROM questions q
@@ -279,7 +317,7 @@ export class ExamController {
       const questionWeight = Number(exam.total_marks) / examQuestionCount;
       const negMarkFactor = Number(exam.negative_marking_per_wrong);
 
-      const resolvedAnswers: Array<{ questionId: string, selectedOption: string, isCorrect: boolean, explanation: string }> = [];
+      const resolvedAnswers: Array<{ questionId: string, selectedOption: string, isCorrect: boolean, correctOption: string, explanation: string }> = [];
 
       for (const item of answers) {
         const key = answerKey.get(item.questionId);
@@ -296,6 +334,7 @@ export class ExamController {
           questionId: item.questionId,
           selectedOption: item.selectedOption,
           isCorrect,
+          correctOption: key.correct_option,
           explanation: key.explanation || ''
         });
       }
@@ -326,24 +365,55 @@ export class ExamController {
         INSERT INTO user_answers (attempt_id, question_id, selected_option, is_correct)
         VALUES ${answerInsertValues.join(', ')};
       `;
-      await client.query(bulkAnswersQuery, queryParams);
+      if (resolvedAnswers.length > 0) {
+        await client.query(bulkAnswersQuery, queryParams);
+      }
+
+      const resultSummary = await client.query(`
+        WITH ranked_attempts AS (
+          SELECT id, RANK() OVER (ORDER BY score DESC, submitted_at ASC)::int AS rank
+          FROM user_exam_attempts
+          WHERE exam_id = $1
+        ), updated_attempts AS (
+          UPDATE user_exam_attempts AS attempt
+          SET rank = ranked_attempts.rank
+          FROM ranked_attempts
+          WHERE attempt.id = ranked_attempts.id
+          RETURNING attempt.id, attempt.rank
+        ), summary AS (
+          SELECT COUNT(*)::int AS total_examinees,
+                 COUNT(*) FILTER (WHERE score >= $3)::int AS pass_count
+          FROM user_exam_attempts
+          WHERE exam_id = $1
+        )
+        SELECT updated_attempts.rank, summary.total_examinees, summary.pass_count
+        FROM updated_attempts
+        CROSS JOIN summary
+        WHERE updated_attempts.id = $2;
+      `, [examId, attemptId, Number(exam.pass_mark)]);
+      const resultStats = resultSummary.rows[0];
 
       await client.query('COMMIT');
 
-      // 6. Real-time Redis ranking synchronization (Non-blocking background push)
-      await LeaderboardService.submitScore(examId, effectiveUserId, finalScore);
-
-      // 7. Get current live statistics
-      const { rank } = await LeaderboardService.getUserRankAndScore(examId, effectiveUserId);
-      const totalExaminees = await LeaderboardService.getParticipantCount(examId);
+      // Keep Redis failures from blocking a result whose database transaction succeeded.
+      void (async () => {
+        await LeaderboardService.submitScore(examId, effectiveUserId, finalScore);
+        await Promise.all([
+          LeaderboardService.getUserRankAndScore(examId, effectiveUserId),
+          LeaderboardService.getParticipantCount(examId),
+        ]);
+      })().catch(error => {
+        console.error('Leaderboard synchronization failed after exam submission:', error);
+      });
 
       return res.status(200).json({
         attemptId,
         score: finalScore,
         correctCount,
         wrongCount,
-        rank,
-        totalExaminees,
+        rank: resultStats?.rank ?? null,
+        totalExaminees: resultStats?.total_examinees ?? 0,
+        passCount: resultStats?.pass_count ?? 0,
         breakdown: resolvedAnswers
       });
     } catch (error: any) {
@@ -400,37 +470,76 @@ export class ExamController {
    * CREATE OR SCHEDULE EXAM (Admin API)
    */
   static async createExam(req: Request, res: Response) {
-    const { title, topicId, totalMarks, negativeMarking, duration, isLive, startsAt, endsAt, questionIds } = req.body;
+    const {
+      title,
+      topicId,
+      totalMarks,
+      passMark,
+      negativeMarking,
+      duration,
+      isLive,
+      startsAt,
+      endsAt,
+      questionIds,
+    } = req.body;
+    const parsedTotalMarks = Number(totalMarks);
+    const parsedPassMark = passMark == null ? 0 : Number(passMark);
+    const parsedDuration = Number(duration);
+    const parsedNegativeMarking =
+      negativeMarking == null ? 0.25 : Number(negativeMarking);
 
-    if (!title || !totalMarks || !duration) {
+    if (typeof title !== 'string' || !title.trim() ||
+        !Number.isFinite(parsedTotalMarks) || parsedTotalMarks <= 0 ||
+        parsedTotalMarks > 9999.99 || !Number.isFinite(parsedDuration) ||
+        !Number.isInteger(parsedDuration) || parsedDuration <= 0) {
       return res.status(400).json({ error: 'title, totalMarks, and duration are required' });
     }
+    if (!Number.isFinite(parsedPassMark) || parsedPassMark < 0 ||
+        parsedPassMark > parsedTotalMarks) {
+      return res.status(400).json({ error: 'passMark must be between 0 and totalMarks' });
+    }
+    if (!Number.isFinite(parsedNegativeMarking) || parsedNegativeMarking < 0) {
+      return res.status(400).json({ error: 'negativeMarking must be a non-negative number' });
+    }
 
-    const scheduledStart = startsAt || (isLive ? new Date().toISOString() : null);
-    const scheduledEnd = endsAt || (
-      isLive && scheduledStart
-        ? new Date(new Date(scheduledStart).getTime() + Number(duration) * 60000).toISOString()
-        : null
-    );
+    const parsedStart = startsAt ? new Date(startsAt) : null;
+    const parsedEnd = endsAt ? new Date(endsAt) : null;
+    if ((parsedStart && Number.isNaN(parsedStart.getTime())) ||
+        (parsedEnd && Number.isNaN(parsedEnd.getTime()))) {
+      return res.status(400).json({ error: 'startsAt and endsAt must be valid dates' });
+    }
+
+    const scheduledStart = parsedStart?.toISOString() ??
+      (isLive ? new Date().toISOString() : null);
+    const scheduledEnd = parsedEnd?.toISOString() ??
+      (isLive && scheduledStart
+        ? new Date(new Date(scheduledStart).getTime() + parsedDuration * 60000).toISOString()
+        : null);
+    if (scheduledStart && scheduledEnd &&
+        new Date(scheduledEnd).getTime() <= new Date(scheduledStart).getTime()) {
+      return res.status(400).json({ error: 'endsAt must be later than startsAt' });
+    }
 
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
 
       const insertQuery = `
-        INSERT INTO exams (title, topic_id, total_marks, negative_marking_per_wrong, duration_minutes, is_live, starts_at, ends_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        INSERT INTO exams (title, topic_id, total_marks, pass_mark, negative_marking_per_wrong, duration_minutes, is_live, starts_at, ends_at, created_by)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         RETURNING *;
       `;
       const resExam = await client.query(insertQuery, [
-        title,
+        title.trim(),
         topicId || null,
-        totalMarks,
-        negativeMarking !== undefined ? negativeMarking : 0.25,
-        duration,
+        parsedTotalMarks,
+        parsedPassMark,
+        parsedNegativeMarking,
+        parsedDuration,
         isLive || false,
         scheduledStart,
-        scheduledEnd
+        scheduledEnd,
+        (req as AuthenticatedRequest).auth?.userId ?? null,
       ]);
       const exam = resExam.rows[0];
 
@@ -501,14 +610,14 @@ export class ExamController {
 
       const questionsQuery = `
          SELECT q.id, q.topic_id, q.question_text, q.option_a, q.option_b, q.option_c, q.option_d,
-           CASE WHEN $2::boolean THEN NULL ELSE q.correct_option END AS correct_option,
-           q.explanation, q.previous_years, q.difficulty_level,
+           NULL::text AS correct_option, NULL::text AS explanation,
+           q.previous_years, q.difficulty_level,
            q.exam_type, q.question_set, q.source
         FROM exam_questions eq
         JOIN questions q ON eq.question_id = q.id
         WHERE eq.exam_id = $1;
       `;
-      const questionsRes = await pool.query(questionsQuery, [examId, batchStatus.is_batch_exam]);
+      const questionsRes = await pool.query(questionsQuery, [examId]);
 
       return res.status(200).json({
         ...examRes.rows[0],

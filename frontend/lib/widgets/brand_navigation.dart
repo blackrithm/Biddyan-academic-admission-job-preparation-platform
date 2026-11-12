@@ -1,8 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/constants.dart';
+import '../models/models.dart';
+import '../providers/providers.dart';
+import '../services/services.dart';
 
 class BrandDrawer extends StatelessWidget {
   const BrandDrawer({super.key});
@@ -89,47 +96,68 @@ class BrandHeader extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   @override
-  Widget build(BuildContext context) => AppBar(
-        titleSpacing: 0,
-        centerTitle: true,
-        title: Image.asset('assets/biddyan_logo.png', height: 44),
-        leading: Builder(
-          builder: (context) => GoRouterState.of(context).uri.path == '/'
-              ? _menuButton(context)
-              : AppBackButton(
-                  onPressed: () => _goBack(context),
-                ),
-        ),
-        actions: [
-          if (GoRouterState.of(context).uri.path != '/')
-            Builder(builder: _menuButton),
-          if (showNotifications)
-            IconButton(
-              tooltip: 'নোটিশ',
-              icon: const Badge(
-                label: Text('2'),
-                child: Icon(Icons.notifications_none),
-              ),
-              onPressed: onNotification ??
-                  () {
-                    context.push('/notifications');
-                  },
-            ),
-          ...extraActions,
-        ],
-      );
+  Widget build(BuildContext context) {
+    final path = GoRouterState.of(context).uri.path;
+    final desktopSidebar = DesktopSidebarScope.maybeOf(context);
 
-  Widget _menuButton(BuildContext context) => IconButton(
-        tooltip: menuOpen ? 'মেনু বন্ধ করুন' : 'মেনু খুলুন',
-        icon: Icon(menuOpen ? Icons.close : Icons.menu),
-        onPressed: () {
-          if (onMenu != null) {
-            onMenu!(context);
-          } else {
-            _showFallbackMenu(context);
-          }
-        },
-      );
+    return AppBar(
+      titleSpacing: 0,
+      centerTitle: false,
+      automaticallyImplyLeading: desktopSidebar == null,
+      title: Image.asset('assets/biddyan_logo.png', height: 44),
+      leading: desktopSidebar != null
+          ? path == '/'
+              ? null
+              : AppBackButton(onPressed: () => _goBack(context))
+          : Builder(
+              builder: (context) => path == '/'
+                  ? _menuButton(context)
+                  : AppBackButton(onPressed: () => _goBack(context)),
+            ),
+      actions: [
+        if (desktopSidebar == null && path != '/')
+          Builder(builder: _menuButton),
+        if (showNotifications && desktopSidebar == null)
+          IconButton(
+            tooltip: 'নোটিশ',
+            icon: const Badge(
+              label: Text('2'),
+              child: Icon(Icons.notifications_none),
+            ),
+            onPressed: onNotification ??
+                () {
+                  context.push('/notifications');
+                },
+          ),
+        if (desktopSidebar == null) const DesktopAccountAction(),
+        ...extraActions,
+      ],
+    );
+  }
+
+  Widget _menuButton(BuildContext context) {
+    final desktopSidebar = DesktopSidebarScope.maybeOf(context);
+    final expanded = desktopSidebar?.isExpanded ?? menuOpen;
+    return IconButton(
+      tooltip: desktopSidebar != null
+          ? expanded
+              ? 'সাইডবার বন্ধ করুন'
+              : 'সাইডবার খুলুন'
+          : menuOpen
+              ? 'মেনু বন্ধ করুন'
+              : 'মেনু খুলুন',
+      icon: Icon(desktopSidebar == null && menuOpen ? Icons.close : Icons.menu),
+      onPressed: () {
+        if (desktopSidebar != null) {
+          desktopSidebar.onToggle();
+        } else if (onMenu != null) {
+          onMenu!(context);
+        } else {
+          _showFallbackMenu(context);
+        }
+      },
+    );
+  }
 
   void _goBack(BuildContext context) {
     final router = GoRouter.of(context);
@@ -231,17 +259,249 @@ class PersistentFooterScope extends InheritedWidget {
   bool updateShouldNotify(PersistentFooterScope oldWidget) => false;
 }
 
-class BrandBottomNavigation extends StatelessWidget {
+class DesktopSidebarScope extends InheritedWidget {
+  const DesktopSidebarScope({
+    super.key,
+    required this.isExpanded,
+    required this.onToggle,
+    required super.child,
+  });
+
+  final bool isExpanded;
+  final VoidCallback onToggle;
+
+  static DesktopSidebarScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DesktopSidebarScope>();
+
+  @override
+  bool updateShouldNotify(DesktopSidebarScope oldWidget) =>
+      isExpanded != oldWidget.isExpanded;
+}
+
+class DesktopHeaderSpacer extends StatelessWidget
+    implements PreferredSizeWidget {
+  const DesktopHeaderSpacer({super.key, required this.visible});
+
+  final bool visible;
+
+  @override
+  Size get preferredSize =>
+      Size.fromHeight(visible ? kToolbarHeight : 0);
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+class DesktopAccountAction extends ConsumerStatefulWidget {
+  const DesktopAccountAction({super.key});
+
+  @override
+  ConsumerState<DesktopAccountAction> createState() =>
+      _DesktopAccountActionState();
+}
+
+class _DesktopAccountActionState extends ConsumerState<DesktopAccountAction> {
+  UserProfile? _profile;
+  String? _requestedUserId;
+
+  Future<void> _loadProfile(String userId) async {
+    try {
+      final profile = await ProfileService(apiClient).get();
+      if (!mounted ||
+          ref.read(authNotifierProvider).user?.userId != userId) {
+        return;
+      }
+      setState(() => _profile = profile);
+    } catch (_) {
+      // Use the demo avatar when profile details are unavailable.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(authNotifierProvider, (previous, next) {
+      final userId = next.user?.userId;
+      if (userId == _requestedUserId) return;
+      _requestedUserId = userId;
+      setState(() => _profile = null);
+      if (userId != null) _loadProfile(userId);
+    });
+
+    final user = ref.watch(authNotifierProvider).user;
+    if (user != null && _requestedUserId == null) {
+      _requestedUserId = user.userId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadProfile(user.userId);
+      });
+    }
+
+    if (user == null) {
+      return IconButton(
+        tooltip: 'সাইন ইন / অ্যাকাউন্ট খুলুন',
+        onPressed: () => context.push('/account'),
+        icon: const CircleAvatar(
+          radius: 19,
+          backgroundColor: Color(0xFFDCEDEC),
+          child: Icon(
+            Icons.person_outline,
+            color: AppConstants.primary,
+            size: 24,
+          ),
+        ),
+      );
+    }
+
+    final imageUrl = _profile?.profileImageUrl;
+    final ImageProvider<Object>? imageProvider = imageUrl == null
+        ? null
+        : imageUrl.startsWith('data:image/')
+            ? MemoryImage(
+                base64Decode(imageUrl.substring(imageUrl.indexOf(',') + 1)))
+            : NetworkImage(imageUrl);
+
+    return IconButton(
+      tooltip: 'প্রোফাইল: ${user.displayName}',
+      onPressed: () => context.go('/profile'),
+      icon: CircleAvatar(
+        radius: 19,
+        backgroundColor: const Color(0xFFDCEDEC),
+        child: ClipOval(
+          child: imageProvider == null
+              ? const SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: Icon(Icons.person_outline,
+                      color: AppConstants.primary, size: 24),
+                )
+              : Image(
+                  image: imageProvider,
+                  width: 38,
+                  height: 38,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => const Icon(
+                    Icons.person_outline,
+                    color: AppConstants.primary,
+                    size: 24,
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class DesktopSearch extends StatelessWidget {
+  const DesktopSearch({super.key});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final searchWidth = constraints.maxWidth > 360
+              ? 360.0
+              : constraints.maxWidth;
+          if (searchWidth < 180) return const SizedBox.shrink();
+
+          return Center(
+            child: SizedBox(
+              width: searchWidth,
+              child: const _DesktopSearchField(),
+            ),
+          );
+        },
+      );
+}
+
+class _DesktopSearchField extends StatefulWidget {
+  const _DesktopSearchField();
+
+  @override
+  State<_DesktopSearchField> createState() => _DesktopSearchFieldState();
+}
+
+class _DesktopSearchFieldState extends State<_DesktopSearchField> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _search() {
+    final query = _controller.text.trim().toLowerCase();
+    if (query.isEmpty) return;
+
+    final targets = <({String label, String route})>[
+      for (var index = 0; index < BrandBottomNavigation._destinations.length; index++)
+        (
+          label: BrandBottomNavigation._destinations[index].label,
+          route: BrandBottomNavigation.locationFor(index),
+        ),
+      for (final item in _desktopFeatureItems)
+        if (item.route != null) (label: item.title, route: item.route!),
+    ];
+
+    for (final target in targets) {
+      if (target.label.toLowerCase().contains(query)) {
+        context.push(target.route);
+        return;
+      }
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('কোনো মিল পাওয়া যায়নি।')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 42,
+        child: TextField(
+          controller: _controller,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _search(),
+          decoration: InputDecoration(
+            hintText: 'Search',
+            filled: true,
+            fillColor: Colors.white,
+            isDense: true,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            suffixIcon: IconButton(
+              tooltip: 'Search',
+              onPressed: _search,
+              icon: const Icon(Icons.search, color: Color(0xFF172326)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(24),
+              borderSide: const BorderSide(color: Color(0xFFD4DAD9)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(24),
+              borderSide: const BorderSide(color: AppConstants.primary),
+            ),
+          ),
+        ),
+      );
+}
+
+class BrandBottomNavigation extends ConsumerWidget {
   const BrandBottomNavigation({
     super.key,
     required this.selectedIndex,
     required this.onSelected,
     this.isPersistent = false,
+    this.allowSelectedTap = false,
+    this.desktopRail = false,
+    this.desktopExpanded = true,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final bool isPersistent;
+  final bool allowSelectedTap;
+  final bool desktopRail;
+  final bool desktopExpanded;
 
   static const _destinations = [
     _FooterDestination(FontAwesomeIcons.house, 'হোম'),
@@ -267,40 +527,174 @@ class BrandBottomNavigation extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isAdmin = ref.watch(
+      authNotifierProvider.select((state) => state.user?.role == 'admin'),
+    );
     if (PersistentFooterScope.isActive(context) && !isPersistent) {
       return const SizedBox.shrink();
     }
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFE5ECEB))),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x0A00343A),
-              blurRadius: 12,
-              offset: Offset(0, -3),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.fromLTRB(5, 2, 5, 2),
-        child: Row(
-          children: [
-            for (var index = 0; index < _destinations.length; index++)
-              Expanded(
-                child: _FooterNavigationItem(
-                  destination: _destinations[index],
-                  selected: selectedIndex == index,
-                  onTap:
-                      selectedIndex == index ? null : () => onSelected(index),
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktop = desktopRail || constraints.maxWidth >= 1024;
+        final showExpandedContent =
+            desktopExpanded && constraints.maxWidth >= 180;
+
+        if (isDesktop) {
+          final isAdminRoute =
+            GoRouterState.of(context).uri.path.startsWith('/admin');
+          return SafeArea(
+            top: false,
+            child: Container(
+              width: constraints.maxWidth,
+              height: constraints.maxHeight,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(right: BorderSide(color: Color(0xFFE2EAE8))),
               ),
-          ],
-        ),
-      ),
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: 52,
+                    child: Builder(
+                      builder: (context) {
+                        final sidebar = DesktopSidebarScope.maybeOf(context);
+                        final expanded =
+                            (sidebar?.isExpanded ?? desktopExpanded) &&
+                                constraints.maxWidth >= 180;
+                        return Tooltip(
+                          message: expanded
+                              ? 'সাইডবার বন্ধ করুন'
+                              : 'সাইডবার খুলুন',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: sidebar?.onToggle,
+                            child: SizedBox(
+                              height: 48,
+                              child: Row(
+                                mainAxisAlignment: expanded
+                                    ? MainAxisAlignment.spaceBetween
+                                    : MainAxisAlignment.center,
+                                children: [
+                                  const Icon(Icons.menu,
+                                      color: AppConstants.primary),
+                                  Icon(
+                                    expanded
+                                        ? Icons.keyboard_double_arrow_left
+                                        : Icons.keyboard_double_arrow_right,
+                                    size: 19,
+                                    color: AppConstants.primary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  Expanded(
+                    child: ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context)
+                          .copyWith(scrollbars: false),
+                      child: ListView(
+                        padding: EdgeInsets.zero,
+                        children: [
+                          for (var index = 0;
+                              index < _destinations.length;
+                              index++) ...[
+                            _DesktopNavigationItem(
+                              destination: _destinations[index],
+                                selected: selectedIndex == index &&
+                                  !(index == 0 && isAdminRoute),
+                              expanded: showExpandedContent,
+                              onTap:
+                                  selectedIndex == index && !allowSelectedTap
+                                      ? null
+                                      : () => onSelected(index),
+                            ),
+                            const SizedBox(height: 6),
+                          ],
+                          if (isAdmin) ...[
+                            _DesktopNavigationItem(
+                              destination: const _FooterDestination(
+                                Icons.admin_panel_settings_outlined,
+                                'Admin Panel',
+                              ),
+                              selected: isAdminRoute,
+                              expanded: showExpandedContent,
+                              onTap: () => context.go('/admin'),
+                            ),
+                            const SizedBox(height: 6),
+                          ],
+                          if (showExpandedContent) ...[
+                            const Padding(
+                              padding: EdgeInsets.fromLTRB(12, 10, 8, 8),
+                              child: Divider(height: 1),
+                            ),
+                            const _DesktopSectionLabel('অ্যাকাউন্ট'),
+                            for (final item in _desktopAccountItems)
+                              _DesktopDetailItem(item: item),
+                            const Padding(
+                              padding: EdgeInsets.fromLTRB(12, 10, 8, 8),
+                              child: Divider(height: 1),
+                            ),
+                            const _DesktopSectionLabel('শেখা ও প্রস্তুতি'),
+                            for (final item in _desktopFeatureItems)
+                              _DesktopDetailItem(item: item),
+                            const Padding(
+                              padding: EdgeInsets.fromLTRB(12, 10, 8, 8),
+                              child: Divider(height: 1),
+                            ),
+                            const _DesktopSectionLabel('সহায়তা ও তথ্য'),
+                            for (final item in _desktopSupportItems)
+                              _DesktopDetailItem(item: item),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return SafeArea(
+          top: false,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: Color(0xFFE5ECEB))),
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x0A00343A),
+                  blurRadius: 12,
+                  offset: Offset(0, -3),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.fromLTRB(5, 2, 5, 2),
+            child: Row(
+              children: [
+                for (var index = 0; index < _destinations.length; index++)
+                  Expanded(
+                    child: _FooterNavigationItem(
+                      destination: _destinations[index],
+                      selected: selectedIndex == index,
+                      onTap: selectedIndex == index && !allowSelectedTap
+                          ? null
+                          : () => onSelected(index),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -310,6 +704,136 @@ class _FooterDestination {
 
   final IconData icon;
   final String label;
+}
+
+const _desktopFeatureItems = <_DesktopMenuItemData>[
+  _DesktopMenuItemData(Icons.work_history_outlined, 'চাকরির বিজ্ঞপ্তি',
+      '/publications?type=job'),
+  _DesktopMenuItemData(
+      Icons.record_voice_over_outlined, 'রিয়েল ভাইভা', '/vivas'),
+  _DesktopMenuItemData(Icons.groups_outlined, 'এক্সাম ব্যাচ', '/exam-batches'),
+  _DesktopMenuItemData(Icons.calendar_month_outlined, 'এক্সাম ক্যালেন্ডার',
+      '/exam-calendar'),
+  _DesktopMenuItemData(Icons.menu_book_outlined, 'সেলফ স্টাডি & প্রশ্নব্যাংক',
+      '/preparation'),
+  _DesktopMenuItemData(Icons.auto_fix_high_outlined, 'Make Dynamic Exam',
+      '/subject-catalog?create=1'),
+  _DesktopMenuItemData(Icons.play_circle_outline, 'ভিডিও কোর্স', '/courses'),
+  _DesktopMenuItemData(Icons.campaign_outlined, 'প্রকাশনা ও ফলাফল',
+      '/publications'),
+  _DesktopMenuItemData(Icons.forum_outlined, 'Group Study', null),
+];
+
+const _desktopAccountItems = <_DesktopMenuItemData>[
+  _DesktopMenuItemData(
+    Icons.person_add_alt_1_outlined, 'Sign up / Login', '/account'),
+  _DesktopMenuItemData(
+    Icons.settings_outlined, 'প্রোফাইল সেটিংস', '/profile/settings'),
+  _DesktopMenuItemData(Icons.person_add_alt_1, 'বন্ধুকে আমন্ত্রণ', null,
+    invite: true),
+];
+
+const _desktopSupportItems = <_DesktopMenuItemData>[
+  _DesktopMenuItemData(Icons.support_agent_outlined, 'Contact Support', null),
+  _DesktopMenuItemData(Icons.info_outline, 'About Us', null),
+  _DesktopMenuItemData(
+      Icons.fact_check_outlined, 'Terms & Conditions', null),
+  _DesktopMenuItemData(Icons.help_outline, 'FAQs', null),
+  _DesktopMenuItemData(Icons.privacy_tip_outlined, 'Privacy Policy', null),
+  _DesktopMenuItemData(Icons.gpp_good_outlined, 'Disclaimer', null),
+];
+
+class _DesktopMenuItemData {
+  const _DesktopMenuItemData(this.icon, this.title, this.route,
+      {this.invite = false});
+
+  final IconData icon;
+  final String title;
+  final String? route;
+  final bool invite;
+}
+
+class _DesktopSectionLabel extends StatelessWidget {
+  const _DesktopSectionLabel(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 8, 6),
+        child: Text(
+          title,
+          style: const TextStyle(
+            color: AppConstants.mutedText,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+}
+
+class _DesktopDetailItem extends StatelessWidget {
+  const _DesktopDetailItem({required this.item});
+
+  final _DesktopMenuItemData item;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: item.title,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () async {
+            if (item.invite) {
+              await Clipboard.setData(
+                ClipboardData(
+                  text: Uri.base
+                      .replace(path: '/', query: null, fragment: null)
+                      .toString(),
+                ),
+              );
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Invite link কপি হয়েছে।')),
+              );
+              return;
+            }
+            if (item.route != null) {
+              context.push(item.route!);
+              return;
+            }
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('${item.title} শীঘ্রই যুক্ত হবে।')),
+            );
+          },
+          child: SizedBox(
+            height: 42,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  Icon(item.icon, size: 18, color: const Color(0xFF5E6F73)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF5E6F73),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  if (item.route != null)
+                    const Icon(Icons.chevron_right,
+                        size: 17, color: Color(0xFF829093)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _FooterNavigationItem extends StatelessWidget {
@@ -376,6 +900,81 @@ class _FooterNavigationItem extends StatelessWidget {
                           )
                         : null,
                   ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _DesktopNavigationItem extends StatelessWidget {
+  const _DesktopNavigationItem({
+    required this.destination,
+    required this.selected,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final _FooterDestination destination;
+  final bool selected;
+  final bool expanded;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        label: destination.label,
+        child: Tooltip(
+          message: destination.label,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Container(
+              width: expanded ? double.infinity : 52,
+              height: 48,
+              padding: EdgeInsets.symmetric(horizontal: expanded ? 14 : 0),
+              decoration: BoxDecoration(
+                color: selected ? const Color(0xFFDDECEB) : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color:
+                      selected ? const Color(0xFFBFE5EA) : Colors.transparent,
+                  width: 1,
+                ),
+              ),
+              alignment: expanded ? Alignment.centerLeft : Alignment.center,
+              child: Row(
+                mainAxisAlignment: expanded
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.center,
+                children: [
+                  FaIcon(
+                    destination.icon,
+                    size: 18,
+                    color: selected
+                        ? AppConstants.primary
+                        : const Color(0xFF5E6F73),
+                  ),
+                  if (expanded) ...[
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        destination.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: selected
+                              ? AppConstants.primary
+                              : const Color(0xFF5E6F73),
+                          fontSize: 14,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

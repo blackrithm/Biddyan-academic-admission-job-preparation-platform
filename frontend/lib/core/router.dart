@@ -6,10 +6,21 @@ import 'api_client.dart';
 import '../providers/providers.dart';
 import '../screens/admin_screen.dart';
 import '../screens/admin_management_pages.dart';
+import '../screens/admin_book_maker_screen.dart';
+import '../screens/admin_viva_screen.dart';
+import '../screens/admin_topic_videos_screen.dart';
+import '../screens/admin_maps_screen.dart';
+import '../screens/admin_learning_content_screen.dart';
+import '../screens/book_editor_screen.dart';
+import '../screens/book_reader_screen.dart';
 import '../screens/exam_calendar_screen.dart';
 import '../screens/exam_batches_screen.dart';
 import '../screens/exam_batch_payment_screen.dart';
 import '../screens/admin_exam_batch_payments_screen.dart';
+import '../screens/courses_screen.dart';
+import '../screens/course_payment_screen.dart';
+import '../screens/admin_courses_screen.dart';
+import '../screens/admin_course_payments_screen.dart';
 import '../screens/profile_settings_screen.dart';
 import '../screens/auth_screen.dart';
 import '../screens/exam_room_screen.dart';
@@ -17,6 +28,18 @@ import '../screens/exam_read_mode_screen.dart';
 import '../screens/exam_participants_screen.dart';
 import '../screens/mobile_dashboard.dart';
 import '../screens/notifications_screen.dart';
+import '../screens/publications_screen.dart';
+import '../screens/viva_screens.dart';
+import '../screens/vocabulary_screen.dart';
+import '../screens/translation_screen.dart';
+import '../screens/english_list_screen.dart';
+import '../screens/district_map_screen.dart';
+import '../screens/ielts_screen.dart';
+import '../screens/iq_test_screen.dart';
+import '../screens/current_affairs_screen.dart';
+import '../screens/grammar_screen.dart';
+import '../screens/photo_cards_screen.dart';
+import '../screens/basic_math_screen.dart';
 import '../screens/result_screen.dart';
 import '../screens/subject_practice_screen.dart';
 import '../screens/written_practice_screen.dart';
@@ -57,6 +80,136 @@ final router = GoRouter(
               builder: (context, state) => const _AdminGate(),
             ),
             GoRoute(
+              path: '/publications',
+              pageBuilder: (context, state) => NoTransitionPage(
+                key: state.pageKey,
+                child: const PublicationsScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/publications/:id',
+              builder: (context, state) => PublicationDetailScreen(
+                publicationId: state.pathParameters['id']!,
+              ),
+            ),
+            GoRoute(
+              path: '/vivas',
+              pageBuilder: (context, state) => NoTransitionPage(
+                key: state.pageKey,
+                child: const VivaListScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/vivas/:id',
+              builder: (context, state) => VivaDetailScreen(
+                vivaId: state.pathParameters['id']!,
+              ),
+            ),
+            GoRoute(
+              path: '/vocabulary',
+              pageBuilder: (context, state) => NoTransitionPage(
+                key: state.pageKey,
+                child: const VocabularyScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/translation',
+              pageBuilder: (context, state) => NoTransitionPage(
+                key: state.pageKey,
+                child: const TranslationScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/english-list',
+              pageBuilder: (context, state) => NoTransitionPage(
+                key: state.pageKey,
+                child: const EnglishListScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/maps',
+              pageBuilder: (context, state) => NoTransitionPage(
+                key: state.pageKey,
+                child: const BangladeshDistrictMapScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/ielts',
+              pageBuilder: (context, state) => NoTransitionPage(
+                key: state.pageKey,
+                child: const IeltsScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/iq-test',
+              pageBuilder: (context, state) => NoTransitionPage(
+                key: state.pageKey,
+                child: const IqTestScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/current-affairs',
+              pageBuilder: (context, state) => NoTransitionPage(
+                key: state.pageKey,
+                child: const CurrentAffairsScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/current-affairs/:id',
+              builder: (context, state) => CurrentAffairsDetailScreen(
+                articleId: state.pathParameters['id']!,
+              ),
+            ),
+            GoRoute(
+              path: '/grammar',
+              pageBuilder: (context, state) => NoTransitionPage(
+                key: state.pageKey,
+                child: const GrammarScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/photo-cards',
+              pageBuilder: (context, state) => NoTransitionPage(
+                key: state.pageKey,
+                child: const PhotoCardsScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/basic-math',
+              pageBuilder: (context, state) => NoTransitionPage(
+                key: state.pageKey,
+                child: const BasicMathScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/admin/maps',
+              builder: (context, state) =>
+                  const _AdminSectionGate(child: AdminMapsScreen()),
+            ),
+            GoRoute(
+              path: '/admin/videos',
+              builder: (context, state) => const _AdminSectionGate(
+                child: AdminTopicVideosScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/admin/videos',
+              builder: (context, state) =>
+                  const _AdminSectionGate(child: AdminTopicVideosScreen()),
+            ),
+            GoRoute(
+              path: '/admin/learning-content',
+              builder: (context, state) => const _AdminSectionGate(
+                child: AdminLearningContentScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/admin/publications',
+              builder: (context, state) => const _AdminSectionGate(
+                child: AdminPublicationPage(),
+              ),
+            ),
+            GoRoute(
               path: '/admin/exams',
               builder: (context, state) =>
                   const _AdminSectionGate(child: AdminExamManagementPage()),
@@ -70,6 +223,32 @@ final router = GoRouter(
               path: '/admin/exam-batch-enrollers',
               builder: (context, state) => const _AdminSectionGate(
                 child: AdminExamBatchPaymentsScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/admin/courses',
+              builder: (context, state) => const _AdminSectionGate(
+                child: AdminCoursesScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/admin/courses/new',
+              builder: (context, state) => const _AdminSectionGate(
+                child: AdminCourseEditorScreen(),
+              ),
+            ),
+            GoRoute(
+              path: '/admin/courses/:courseId',
+              builder: (context, state) => _AdminSectionGate(
+                child: AdminCourseEditorScreen(
+                  courseId: state.pathParameters['courseId'],
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/admin/course-payments',
+              builder: (context, state) => const _AdminSectionGate(
+                child: AdminCoursePaymentsScreen(),
               ),
             ),
             GoRoute(
@@ -93,6 +272,27 @@ final router = GoRouter(
                   const _AdminSectionGate(child: AdminMaterialsPage()),
             ),
             GoRoute(
+              path: '/admin/vivas',
+              builder: (context, state) =>
+                  const _AdminSectionGate(child: AdminVivaScreen()),
+            ),
+            GoRoute(
+              path: '/admin/book-maker',
+              builder: (context, state) =>
+                  const _AdminSectionGate(child: AdminBookMakerScreen()),
+            ),
+            GoRoute(
+              path: '/admin/book-maker/new',
+              builder: (context, state) =>
+                  const _AdminSectionGate(child: BookEditorScreen()),
+            ),
+            GoRoute(
+              path: '/admin/book-maker/:id',
+              builder: (context, state) => _AdminSectionGate(
+                child: BookEditorScreen(bookId: state.pathParameters['id']),
+              ),
+            ),
+            GoRoute(
               path: '/admin/question-bank',
               builder: (context, state) =>
                   const _AdminSectionGate(child: AdminQuestionBankPage()),
@@ -112,6 +312,11 @@ final router = GoRouter(
                 key: state.pageKey,
                 child: const BooksScreen(),
               ),
+            ),
+            GoRoute(
+              path: '/books/:id',
+              builder: (context, state) =>
+                  BookReaderScreen(bookId: state.pathParameters['id']!),
             ),
           ],
         ),
@@ -169,6 +374,22 @@ final router = GoRouter(
               builder: (context, state) => const ExamBatchesScreen(),
             ),
             GoRoute(
+              path: '/courses',
+              builder: (context, state) => const CourseCatalogScreen(),
+            ),
+            GoRoute(
+              path: '/courses/:courseId/pay',
+              builder: (context, state) => CoursePaymentScreen(
+                courseId: state.pathParameters['courseId']!,
+              ),
+            ),
+            GoRoute(
+              path: '/courses/:courseId',
+              builder: (context, state) => CourseDetailScreen(
+                courseId: state.pathParameters['courseId']!,
+              ),
+            ),
+            GoRoute(
               path: '/exam-batches/:batchId/pay',
               builder: (context, state) => ExamBatchPaymentScreen(
                 batchId: state.pathParameters['batchId']!,
@@ -217,6 +438,7 @@ final router = GoRouter(
           ],
         ),
         StatefulShellBranch(
+          initialLocation: '/profile',
           routes: <RouteBase>[
             GoRoute(
               path: '/profile/settings',
@@ -256,51 +478,156 @@ final router = GoRouter(
   ],
 );
 
-class _ApplicationShell extends StatelessWidget {
+class _ApplicationShell extends StatefulWidget {
   const _ApplicationShell({required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
+  State<_ApplicationShell> createState() => _ApplicationShellState();
+}
+
+class _ApplicationShellState extends State<_ApplicationShell> {
+  bool _sidebarExpanded = true;
+
+  @override
   Widget build(BuildContext context) => BackButtonListener(
         onBackButtonPressed: () async {
           if (router.canPop()) return false;
-          if (navigationShell.currentIndex != 0) {
-            navigationShell.goBranch(0, initialLocation: true);
+          if (widget.navigationShell.currentIndex != 0) {
+            widget.navigationShell.goBranch(0, initialLocation: true);
             return true;
           }
           return false;
         },
         child: PersistentFooterScope(
-          child: Scaffold(
-            body: navigationShell,
-            bottomNavigationBar: BrandBottomNavigation(
-              isPersistent: true,
-              selectedIndex: navigationShell.currentIndex,
-              onSelected: (index) {
-                if (index == navigationShell.currentIndex) return;
-                navigationShell.goBranch(index);
-              },
-            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final navigation = BrandBottomNavigation(
+                isPersistent: true,
+                allowSelectedTap: true,
+                desktopRail: constraints.maxWidth >= 1024,
+                desktopExpanded: _sidebarExpanded,
+                selectedIndex: widget.navigationShell.currentIndex,
+                onSelected: (index) {
+                  widget.navigationShell.goBranch(
+                    index,
+                    initialLocation:
+                        index == widget.navigationShell.currentIndex,
+                  );
+                },
+              );
+
+              if (constraints.maxWidth >= 1024) {
+                final path = router.routeInformationProvider.value.uri.path;
+                final hideNotifications = path == '/exam-calendar' ||
+                    path == '/written-practice' ||
+                    (path.startsWith('/exam/') &&
+                        (path.endsWith('/read') ||
+                            path.split('/').length == 3));
+                return Scaffold(
+                  body: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      DesktopSidebarScope(
+                        isExpanded: _sidebarExpanded,
+                        onToggle: () => setState(
+                            () => _sidebarExpanded = !_sidebarExpanded),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: _sidebarExpanded ? 248 : 80,
+                              child: navigation,
+                            ),
+                            Expanded(child: widget.navigationShell),
+                          ],
+                        ),
+                      ),
+                      if (!hideNotifications)
+                        Positioned(
+                          top: 0,
+                          left: _sidebarExpanded ? 248.0 : 80.0,
+                          width: 112,
+                          height: kToolbarHeight,
+                          child: ColoredBox(
+                            color:
+                                Theme.of(context).appBarTheme.backgroundColor ??
+                                    Theme.of(context).colorScheme.surface,
+                          ),
+                        ),
+                      if (!hideNotifications)
+                        Positioned(
+                          top: 0,
+                          left: (_sidebarExpanded ? 248.0 : 80.0) + 112,
+                          right: 0,
+                          height: kToolbarHeight,
+                          child: ColoredBox(
+                            color:
+                                Theme.of(context).appBarTheme.backgroundColor ??
+                                    Theme.of(context).colorScheme.surface,
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              child: Row(
+                                children: [
+                                  const Expanded(
+                                    child: DesktopSearch(),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'নোটিশ',
+                                    icon: const Badge(
+                                      label: Text('2'),
+                                      child: Icon(Icons.notifications_none),
+                                    ),
+                                    onPressed: () =>
+                                        context.push('/notifications'),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const DesktopAccountAction(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (!hideNotifications)
+                        Positioned(
+                          top: 0,
+                          left: (_sidebarExpanded ? 248.0 : 80.0) + 12,
+                          width: 96,
+                          height: kToolbarHeight,
+                          child: Center(
+                            child: Image.asset(
+                              'assets/biddyan_logo.png',
+                              width: 96,
+                              height: 34,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              }
+
+              return Scaffold(
+                body: widget.navigationShell,
+                bottomNavigationBar: navigation,
+              );
+            },
           ),
         ),
       );
 }
 
 /// Shows the auth screen until logged in, then the dashboard.
-class _HomeGate extends ConsumerWidget {
+class _HomeGate extends StatelessWidget {
   const _HomeGate({this.showNotices = false});
 
   final bool showNotices;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(authNotifierProvider);
-    if (!authState.canEnterApp) {
-      return const AuthScreen();
-    }
-    return MobileDashboard(initialIndex: showNotices ? 1 : 0);
-  }
+  Widget build(BuildContext context) =>
+      MobileDashboard(initialIndex: showNotices ? 1 : 0);
 }
 
 class _AdminGate extends ConsumerWidget {
@@ -310,7 +637,7 @@ class _AdminGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authNotifierProvider);
     if (authState.user?.role != 'admin') {
-      return const AuthScreen();
+      return const AuthScreen(initialRole: 'admin', redirectTo: '/admin');
     }
     return const AdminScreen();
   }
@@ -325,7 +652,10 @@ class _AdminSectionGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authNotifierProvider);
     if (authState.user?.role != 'admin') {
-      return const AuthScreen();
+      return AuthScreen(
+        initialRole: 'admin',
+        redirectTo: GoRouterState.of(context).uri.toString(),
+      );
     }
     return child;
   }

@@ -14,6 +14,11 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+      - ./migrate-knowledge-booster-content.sql:/docker-entrypoint-initdb.d/zz-migrate-knowledge-booster-content.sql
+      - ./migrate-topic-videos.sql:/docker-entrypoint-initdb.d/zzz-migrate-topic-videos.sql
+      - ./migrate-courses.sql:/docker-entrypoint-initdb.d/zzzz-migrate-courses.sql
+      - ./migrate-course-module-topic-path.sql:/docker-entrypoint-initdb.d/zzzzz-migrate-course-module-topic-path.sql
+      - ./migrate-publications.sql:/docker-entrypoint-initdb.d/zzzzzz-migrate-publications.sql
     networks:
       - biddyan-network
 
@@ -49,12 +54,15 @@ services:
     depends_on:
       - postgres
       - redis
+    volumes:
+      - publication_uploads:/app/uploads
     networks:
       - biddyan-network
 
 volumes:
   pgdata:
   redisdata:
+  publication_uploads:
 
 networks:
   biddyan-network:

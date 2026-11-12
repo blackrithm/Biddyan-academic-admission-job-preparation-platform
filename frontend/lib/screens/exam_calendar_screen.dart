@@ -10,16 +10,51 @@ import 'mobile_dashboard.dart';
 
 enum ExamTab { live, upcoming, archive }
 
+bool isCalendarExam(Exam exam) =>
+    exam.isLive || exam.startsAt != null || exam.endsAt != null;
+
+ExamTab examCalendarStatus(Exam exam, {DateTime? now}) {
+  final current = now ?? DateTime.now();
+  final startsAt = exam.startsAt;
+  final endsAt =
+      exam.endsAt ?? startsAt?.add(Duration(minutes: exam.durationMinutes));
+
+  if (startsAt != null && current.isBefore(startsAt)) return ExamTab.upcoming;
+  if (endsAt != null && !current.isBefore(endsAt)) return ExamTab.archive;
+  if (startsAt != null || exam.isLive) return ExamTab.live;
+  return ExamTab.upcoming;
+}
+
 class ExamCalendarScreen extends StatefulWidget {
   const ExamCalendarScreen({super.key});
 
   @override
   State<ExamCalendarScreen> createState() => _ExamCalendarScreenState();
 }
+
 class _ExamCalendarScreenState extends State<ExamCalendarScreen> {
+  late Future<List<Exam>> _exams;
   ExamTab _tab = ExamTab.live;
   DateTime _selectedDate = DateTime.now();
   bool _dateFilterEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadExams();
+  }
+
+  void _loadExams() {
+    _exams = ExamService(apiClient).list(useMockDataOnError: false);
+  }
+
+  Future<void> _refreshExams() async {
+    final request = ExamService(apiClient).list(useMockDataOnError: false);
+    setState(() => _exams = request);
+    try {
+      await request;
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +63,7 @@ class _ExamCalendarScreenState extends State<ExamCalendarScreen> {
       drawer: const DashboardDrawer(),
       appBar: const BrandHeader(showNotifications: false),
       body: FutureBuilder<List<Exam>>(
-        future: ExamService(apiClient).list(),
+        future: _exams,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -37,62 +72,96 @@ class _ExamCalendarScreenState extends State<ExamCalendarScreen> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('পরীক্ষা লোড করা যায়নি: ${snapshot.error}'),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('পরীক্ষা লোড করা যায়নি: ${snapshot.error}'),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => setState(_loadExams),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('আবার চেষ্টা করুন'),
+                    ),
+                  ],
+                ),
               ),
             );
           }
-          final exams = snapshot.data ?? const <Exam>[];
+          final exams =
+              (snapshot.data ?? const <Exam>[]).where(isCalendarExam).toList();
+          final eventDates = exams
+              .map((exam) => (exam.startsAt ?? exam.endsAt)?.toLocal())
+              .whereType<DateTime>()
+              .map((date) => DateTime(date.year, date.month, date.day))
+              .toSet();
           final filtered = exams.where((exam) {
-            final matchesStatus = _statusFor(exam) == _tab;
-            final examDate = exam.startsAt ?? exam.endsAt;
+            final matchesStatus = examCalendarStatus(exam) == _tab;
+            final examDate = (exam.startsAt ?? exam.endsAt)?.toLocal();
             final matchesDate = !_dateFilterEnabled ||
                 (examDate != null && _sameDate(examDate, _selectedDate));
             return matchesStatus && matchesDate;
           }).toList();
-          return ListView(
-            padding: const EdgeInsets.all(14),
-            children: [
-              _CalendarStrip(
-                selectedDate: _selectedDate,
-                onChanged: (date) => setState(() => _selectedDate = date),
-              ),
-              const SizedBox(height: 14),
-              _DateFilterBar(
-                selectedDate: _selectedDate,
-                enabled: _dateFilterEnabled,
-                onPick: _pickDate,
-                onClear: () => setState(() => _dateFilterEnabled = false),
-              ),
-              const SizedBox(height: 12),
-              SegmentedButton<ExamTab>(
-                segments: const [
-                  ButtonSegment(
-                      value: ExamTab.live,
-                      label: Text('লাইভ পরীক্ষা'),
-                      icon: Icon(Icons.play_circle)),
-                  ButtonSegment(
-                      value: ExamTab.upcoming,
-                      label: Text('আসন্ন পরীক্ষা'),
-                      icon: Icon(Icons.schedule)),
-                  ButtonSegment(
-                      value: ExamTab.archive,
-                      label: Text('আর্কাইভ'),
-                      icon: Icon(Icons.archive)),
-                ],
-                selected: {_tab},
-                onSelectionChanged: (value) => setState(() => _tab = value.first),
-              ),
-              const SizedBox(height: 14),
-              if (filtered.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(28),
-                    child: Center(child: Text('এই বিভাগে কোনো পরীক্ষা নেই')),
-                  ),
-                )
-              else
-                for (final exam in filtered) _ExamCard(exam: exam),
-            ],
+          return RefreshIndicator(
+            onRefresh: _refreshExams,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(14),
+              children: [
+                _CalendarStrip(
+                  selectedDate: _selectedDate,
+                  eventDates: eventDates,
+                  onChanged: (date) => setState(() {
+                    _selectedDate = date;
+                    _dateFilterEnabled = true;
+                  }),
+                ),
+                const SizedBox(height: 14),
+                _DateFilterBar(
+                  selectedDate: _selectedDate,
+                  enabled: _dateFilterEnabled,
+                  onPick: _pickDate,
+                  onClear: () => setState(() => _dateFilterEnabled = false),
+                ),
+                const SizedBox(height: 12),
+                SegmentedButton<ExamTab>(
+                  segments: const [
+                    ButtonSegment(
+                        value: ExamTab.live,
+                        label: Text('লাইভ পরীক্ষা'),
+                        icon: Icon(Icons.play_circle)),
+                    ButtonSegment(
+                        value: ExamTab.upcoming,
+                        label: Text('আসন্ন পরীক্ষা'),
+                        icon: Icon(Icons.schedule)),
+                    ButtonSegment(
+                        value: ExamTab.archive,
+                        label: Text('আর্কাইভ'),
+                        icon: Icon(Icons.archive)),
+                  ],
+                  selected: {_tab},
+                  onSelectionChanged: (value) =>
+                      setState(() => _tab = value.first),
+                ),
+                const SizedBox(height: 14),
+                if (filtered.isEmpty)
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(28),
+                      child: Center(child: Text('এই বিভাগে কোনো পরীক্ষা নেই')),
+                    ),
+                  )
+                else
+                  for (final exam in filtered)
+                    _ExamCard(
+                      exam: exam,
+                      onUpcomingSelected: (date) => setState(() {
+                        _tab = ExamTab.upcoming;
+                        _selectedDate = date;
+                        _dateFilterEnabled = true;
+                      }),
+                    ),
+              ],
+            ),
           );
         },
       ),
@@ -101,20 +170,6 @@ class _ExamCalendarScreenState extends State<ExamCalendarScreen> {
         onSelected: (index) => BrandBottomNavigation.navigate(context, index),
       ),
     );
-  }
-
-  static ExamTab _statusFor(Exam exam) {
-    final now = DateTime.now();
-    if (exam.endsAt != null && !now.isBefore(exam.endsAt!)) {
-      return ExamTab.archive;
-    }
-    if (exam.startsAt != null && now.isBefore(exam.startsAt!)) {
-      return ExamTab.upcoming;
-    }
-    if (exam.isLive || exam.startsAt != null) {
-      return ExamTab.live;
-    }
-    return ExamTab.upcoming;
   }
 
   Future<void> _pickDate() async {
@@ -137,12 +192,17 @@ class _ExamCalendarScreenState extends State<ExamCalendarScreen> {
       first.year == second.year &&
       first.month == second.month &&
       first.day == second.day;
-
 }
+
 class _CalendarStrip extends StatelessWidget {
-  const _CalendarStrip({required this.selectedDate, required this.onChanged});
+  const _CalendarStrip({
+    required this.selectedDate,
+    required this.eventDates,
+    required this.onChanged,
+  });
 
   final DateTime selectedDate;
+  final Set<DateTime> eventDates;
   final ValueChanged<DateTime> onChanged;
 
   @override
@@ -159,6 +219,9 @@ class _CalendarStrip extends StatelessWidget {
             final selected = date.day == selectedDate.day &&
                 date.month == selectedDate.month &&
                 date.year == selectedDate.year;
+            final hasEvent = eventDates.contains(
+              DateTime(date.year, date.month, date.day),
+            );
             return InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: () => onChanged(date),
@@ -185,6 +248,17 @@ class _CalendarStrip extends StatelessWidget {
                         color: selected ? Colors.white : Colors.black87,
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: hasEvent
+                            ? (selected ? Colors.white : AppConstants.accent)
+                            : Colors.transparent,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -207,12 +281,13 @@ class _CalendarStrip extends StatelessWidget {
 }
 
 class _ExamCard extends StatelessWidget {
-  const _ExamCard({required this.exam});
+  const _ExamCard({required this.exam, required this.onUpcomingSelected});
   final Exam exam;
+  final ValueChanged<DateTime> onUpcomingSelected;
 
   @override
   Widget build(BuildContext context) {
-    final status = _ExamCalendarScreenState._statusFor(exam);
+    final status = examCalendarStatus(exam);
     final live = status == ExamTab.live;
     final archived = status == ExamTab.archive;
     final color = live ? Colors.green : (archived ? Colors.red : Colors.orange);
@@ -262,7 +337,9 @@ class _ExamCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _ExamMeta(
-                    date: _formatDateTime(exam.startsAt ?? DateTime.now()),
+                    date: exam.startsAt == null
+                        ? 'তারিখ নির্ধারিত নয়'
+                        : _formatDateTime(exam.startsAt!.toLocal()),
                     marks: '${exam.totalMarks.toStringAsFixed(0)} নম্বর',
                   ),
                 ),
@@ -273,8 +350,11 @@ class _ExamCard extends StatelessWidget {
                   onPressed: () {
                     if (archived) {
                       context.push('/exam/${exam.id}/read');
-                    } else {
-                      _showAction(context, 'পরীক্ষা শুরু করুন');
+                    } else if (live) {
+                      context.push('/exam/${exam.id}');
+                    } else if (exam.startsAt != null || exam.endsAt != null) {
+                      onUpcomingSelected(
+                          (exam.startsAt ?? exam.endsAt!).toLocal());
                     }
                   },
                 ),
@@ -293,12 +373,6 @@ class _ExamCard extends StatelessWidget {
         '${date.day.toString().padLeft(2, '0')} '
         '$hour:${date.minute.toString().padLeft(2, '0')} $period';
   }
-
-  static void _showAction(BuildContext context, String action) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('$action শীঘ্রই যুক্ত হবে।')));
-  }
-
 }
 
 class _DateFilterBar extends StatelessWidget {
@@ -335,10 +409,13 @@ class _DateFilterBar extends StatelessWidget {
             const SizedBox(width: 9),
             Expanded(
               child: Text(
-                enabled ? 'নির্বাচিত তারিখ: ${_formatDate(selectedDate)}' : 'নির্দিষ্ট তারিখে পরীক্ষা খুঁজুন',
+                enabled
+                    ? 'নির্বাচিত তারিখ: ${_formatDate(selectedDate)}'
+                    : 'নির্দিষ্ট তারিখে পরীক্ষা খুঁজুন',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ),
             if (enabled)
@@ -357,8 +434,10 @@ class _DateFilterBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 11),
                 backgroundColor: AppConstants.primary,
                 foregroundColor: Colors.white,
-                textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                textStyle:
+                    const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11)),
               ),
             ),
           ],
@@ -381,18 +460,26 @@ class _ExamMeta extends StatelessWidget {
         runSpacing: 3,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          const Icon(Icons.calendar_today, size: 15, color: AppConstants.mutedText),
-          const Icon(Icons.access_time, size: 15, color: AppConstants.mutedText),
-          Text(date, style: const TextStyle(fontSize: 11, color: AppConstants.mutedText)),
+          const Icon(Icons.calendar_today,
+              size: 15, color: AppConstants.mutedText),
+          const Icon(Icons.access_time,
+              size: 15, color: AppConstants.mutedText),
+          Text(date,
+              style:
+                  const TextStyle(fontSize: 11, color: AppConstants.mutedText)),
           const SizedBox(width: 5),
-          const Icon(Icons.people_outline, size: 16, color: AppConstants.mutedText),
-          Text(marks, style: const TextStyle(fontSize: 11, color: AppConstants.mutedText)),
+          const Icon(Icons.grade_outlined,
+              size: 16, color: AppConstants.mutedText),
+          Text(marks,
+              style:
+                  const TextStyle(fontSize: 11, color: AppConstants.mutedText)),
         ],
       );
 }
 
 class _ExamActionButton extends StatelessWidget {
-  const _ExamActionButton({required this.archived, required this.live, required this.onPressed});
+  const _ExamActionButton(
+      {required this.archived, required this.live, required this.onPressed});
 
   final bool archived;
   final bool live;
@@ -405,17 +492,24 @@ class _ExamActionButton extends StatelessWidget {
         : live
             ? AppConstants.accent
             : const Color(0xFFE7A51B);
+    final label = archived
+        ? 'Read Mode'
+        : live
+            ? 'Start Exam'
+            : 'তারিখ দেখুন';
+    final icon = archived
+        ? Icons.menu_book_outlined
+        : live
+            ? Icons.play_arrow
+            : Icons.event_outlined;
     return SizedBox(
-      width: archived ? 104 : 96,
+      width: archived ? 104 : (live ? 96 : 118),
       height: 38,
       child: FilledButton.icon(
         onPressed: onPressed,
-        icon: Icon(
-          archived ? Icons.menu_book_outlined : (live ? Icons.play_arrow : Icons.notifications_none),
-          size: 15,
-        ),
+        icon: Icon(icon, size: 15),
         label: Text(
-          archived ? 'Read Mode' : (live ? 'Start Exam' : 'Reminder'),
+          label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -425,10 +519,10 @@ class _ExamActionButton extends StatelessWidget {
           minimumSize: Size.zero,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
     );
   }
 }
-

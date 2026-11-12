@@ -14,6 +14,26 @@ INSERT INTO topics (id, name, parent_id) VALUES
    (SELECT id FROM topics WHERE name = 'SSC' LIMIT 1))
 ON CONFLICT (id) DO NOTHING;
 
+INSERT INTO topics (id, name, parent_id, question_type)
+VALUES (
+  '71000000-0000-4000-8000-000000000001',
+  'ডেমো ভিডিও',
+  (SELECT id FROM topics WHERE name = 'SSC' LIMIT 1),
+  'video'
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO topic_videos (id, topic_id, title, video_url) VALUES
+  ('72000000-0000-4000-8000-000000000001',
+   '71000000-0000-4000-8000-000000000001',
+   'YouTube Demo 1',
+   'https://www.youtube.com/watch?v=_Nk55sGxq0w'),
+  ('72000000-0000-4000-8000-000000000002',
+   '71000000-0000-4000-8000-000000000001',
+   'YouTube Demo 2',
+   'https://www.youtube.com/watch?v=dgTaWK-BvCk&t=570s&pp=ugUEEgJibg%3D%3D')
+ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO questions (
   id, topic_id, question_text, option_a, option_b, option_c, option_d,
   correct_option, explanation, previous_years, difficulty_level,

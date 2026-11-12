@@ -4,15 +4,21 @@ import 'package:go_router/go_router.dart';
 
 import '../core/constants.dart';
 import '../providers/providers.dart';
+import '../widgets/brand_navigation.dart';
 
 /// Phone/password authentication screen with guest access.
 ///
 /// On mobile the card fills the screen; on wide web canvases the brand hero
 /// and login card are laid out in a centered column.
 class AuthScreen extends ConsumerWidget {
-  const AuthScreen({super.key, this.redirectTo});
+  const AuthScreen({
+    super.key,
+    this.redirectTo,
+    this.initialRole = 'student',
+  });
 
   final String? redirectTo;
+  final String initialRole;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,8 +29,10 @@ class AuthScreen extends ConsumerWidget {
     });
     final authState = ref.watch(authNotifierProvider);
     final notifier = ref.read(authNotifierProvider.notifier);
+    final hasDesktopHeader = MediaQuery.sizeOf(context).width >= 1024;
 
     return Scaffold(
+      appBar: DesktopHeaderSpacer(visible: hasDesktopHeader),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -54,7 +62,7 @@ class AuthScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'একাডেমিক, এডমিশন, BCS, ব্যাংক ও চাকরির পরীক্ষার আধুনিক প্রস্তুতি',
+                  'একাডেমিক, এডমিশন, বিসিএস ও চাকরির পরীক্ষার আধুনিক প্রস্তুতি',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 15,
@@ -68,6 +76,7 @@ class AuthScreen extends ConsumerWidget {
                     child: _AccountForm(
                       authState: authState,
                       notifier: notifier,
+                      initialRole: initialRole,
                     ),
                   ),
                 ),
@@ -86,10 +95,15 @@ class AuthScreen extends ConsumerWidget {
   }
 }
 class _AccountForm extends StatefulWidget {
-  const _AccountForm({required this.authState, required this.notifier});
+  const _AccountForm({
+    required this.authState,
+    required this.notifier,
+    required this.initialRole,
+  });
 
   final AuthState authState;
   final AuthNotifier notifier;
+  final String initialRole;
 
   @override
   State<_AccountForm> createState() => _AccountFormState();
@@ -98,9 +112,16 @@ class _AccountForm extends StatefulWidget {
 class _AccountFormState extends State<_AccountForm> {
   final _phoneCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
-  bool _loginMode = false;
+  late bool _loginMode;
   bool _obscurePassword = true;
-  String _role = 'student';
+  late String _role;
+
+  @override
+  void initState() {
+    super.initState();
+    _role = widget.initialRole;
+    _loginMode = _role == 'admin';
+  }
 
   @override
   void dispose() {

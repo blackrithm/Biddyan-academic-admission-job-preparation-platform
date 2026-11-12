@@ -165,11 +165,13 @@ class _TopicsPanelState extends ConsumerState<TopicsPanel> {
                     ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
+                      key: const ValueKey('topic-question-type'),
                       value: questionType,
                       decoration: const InputDecoration(labelText: 'প্রশ্নের ধরন'),
                       items: const [
                         DropdownMenuItem(value: 'mcq', child: Text('MCQ')),
                         DropdownMenuItem(value: 'written', child: Text('Written')),
+                        DropdownMenuItem(value: 'video', child: Text('Video')),
                       ],
                       onChanged: (value) => setState(() => questionType = value ?? 'mcq'),
                     ),

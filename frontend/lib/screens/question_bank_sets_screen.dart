@@ -87,6 +87,7 @@ class _QuestionBankSetsScreenState extends State<QuestionBankSetsScreen> {
   String _normalizeSubject(String subject) => switch (subject.trim().toLowerCase()) {
         'bcs প্রস্তুতি' => 'bcs',
         'ব্যাংক জব' => 'bank',
+      'class 1-8' => 'class1-8',
         _ => subject.trim().toLowerCase(),
       };
 

@@ -1,0 +1,2 @@
+ALTER TABLE course_modules
+    ADD COLUMN IF NOT EXISTS topic_path_json JSONB NOT NULL DEFAULT '[]'::JSONB;

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
@@ -287,6 +290,43 @@ class TopicService {
     }
   }
 
+  Future<List<String>> getCourseCategories() async {
+    const categoryOrder = [
+      'SSC',
+      'HSC',
+      'Varsity',
+      'Medical',
+      'Engineering',
+      'Agriculture',
+      'BCS',
+      'শিক্ষক নিবন্ধন',
+      'বার কাউন্সিল',
+      'Bank',
+      'Class 1-8',
+    ];
+    final names = <String>[];
+    final seen = <String>{};
+    for (final root in await getTree()) {
+      for (final topic in root.children) {
+        if (topic.questionType == 'mcq' || topic.questionType == 'written') {
+          final name = topic.name.trim().replaceAll(RegExp(r'\s+'), ' ');
+          if (name.isEmpty) continue;
+          final key = name.toLowerCase().replaceAll(' ', '');
+          final normalizedName = key == 'class1-8' ? 'Class 1-8' : name;
+          final normalizedKey = normalizedName.toLowerCase();
+          if (seen.add(normalizedKey)) names.add(normalizedName);
+        }
+      }
+    }
+    final ordered = [
+      for (final category in categoryOrder)
+        if (seen.contains(category.toLowerCase())) category,
+      for (final category in names)
+        if (!categoryOrder.contains(category)) category,
+    ];
+    return ordered;
+  }
+
   Future<TopicNode> create(Map<String, dynamic> body) async {
     final json = await client.post('topics', body: body);
     return TopicNode.fromJson(json as Map<String, dynamic>);
@@ -328,6 +368,45 @@ class TopicService {
   Future<void> delete(String id) async {
     await client.delete('topics/$id');
   }
+}
+
+class TopicVideoService {
+  const TopicVideoService(this.client);
+
+  final ApiClient client;
+
+  Future<List<TopicVideo>> list({String? topicId, bool admin = false}) async {
+    final json = await client.get(
+      admin ? 'admin/topic-videos' : 'topic-videos',
+      query: {if (topicId != null) 'topicId': topicId},
+    );
+    return (json as List<dynamic>)
+        .map((item) =>
+            TopicVideo.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
+  }
+
+  Future<TopicVideo> save({
+    required String topicId,
+    required String title,
+    required String videoUrl,
+    String? id,
+  }) async {
+    final json = id == null
+        ? await client.post('admin/topic-videos', body: {
+            'topicId': topicId,
+            'title': title,
+            'videoUrl': videoUrl,
+          })
+        : await client.put('admin/topic-videos/$id', body: {
+            'topicId': topicId,
+            'title': title,
+            'videoUrl': videoUrl,
+          });
+    return TopicVideo.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<void> remove(String id) => client.delete('admin/topic-videos/$id');
 }
 
 class QuestionService {
@@ -541,13 +620,14 @@ class ExamService {
     return Exam.fromJson(json as Map<String, dynamic>);
   }
 
-  Future<List<Exam>> list() async {
+  Future<List<Exam>> list({bool useMockDataOnError = true}) async {
     try {
       final json = await client.get('exams');
       return (json as List<dynamic>)
           .map((e) => Exam.fromJson(e as Map<String, dynamic>))
           .toList();
     } catch (_) {
+      if (!useMockDataOnError) rethrow;
       return MockData.exams;
     }
   }
@@ -792,4 +872,382 @@ class ExamService {
       return (42, MockData.leaderboard);
     }
   }
+}
+
+class BookService {
+  const BookService(this.client);
+
+  final ApiClient client;
+
+  Future<List<BookSummary>> listPublished() async {
+    final json = await client.get('books');
+    return (json as List<dynamic>)
+        .map((item) => BookSummary.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ))
+        .toList();
+  }
+
+  Future<BookDocument> getPublished(String id) async {
+    final json = await client.get('books/$id');
+    return BookDocument.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<List<BookSummary>> listAdmin() async {
+    final json = await client.get('admin/books');
+    return (json as List<dynamic>)
+        .map((item) => BookSummary.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ))
+        .toList();
+  }
+
+  Future<BookDocument> getAdmin(String id) async {
+    final json = await client.get('admin/books/$id');
+    return BookDocument.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<BookDocument> create(BookDocument document) async {
+    final json = await client.post('admin/books', body: document.toJson());
+    return BookDocument.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<BookDocument> update(BookDocument document) async {
+    final id = document.id;
+    if (id == null) throw ArgumentError('Book id is required for update');
+    final json = await client.put('admin/books/$id', body: document.toJson());
+    return BookDocument.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<void> remove(String id) => client.delete('admin/books/$id');
+}
+
+class PublicationService {
+  const PublicationService(this.client);
+
+  final ApiClient client;
+
+  Future<List<PublicationItem>> list() async {
+    final json = await client.get('publications');
+    return (json as List<dynamic>)
+        .map((item) => PublicationItem.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ))
+        .toList();
+  }
+
+  Future<PublicationItem> get(String id) async {
+    final json = await client.get('publications/$id');
+    return PublicationItem.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<PublicationItem> create({
+    required String type,
+    required String title,
+    required String summary,
+    required String content,
+    required String websiteUrl,
+    required String applyUrl,
+    required DateTime publishedAt,
+    String? pdfName,
+    Uint8List? pdfBytes,
+    String? featureImageName,
+    Uint8List? featureImageBytes,
+    required List<String> imageNames,
+    required List<Uint8List> imageBytes,
+  }) async {
+    final fileNames = <String>[
+      if (pdfName != null && pdfBytes != null) pdfName,
+      if (featureImageName != null && featureImageBytes != null)
+        featureImageName,
+      ...imageNames,
+    ];
+    final files = <Uint8List>[
+      if (pdfName != null && pdfBytes != null) pdfBytes,
+      if (featureImageName != null && featureImageBytes != null)
+        featureImageBytes,
+      ...imageBytes,
+    ];
+    final fields = <String>[
+      if (pdfName != null && pdfBytes != null) 'pdf',
+      if (featureImageName != null && featureImageBytes != null)
+        'featureImage',
+      ...List.filled(imageBytes.length, 'images'),
+    ];
+    final json = await client.postMultipartFiles(
+      'publications',
+      fields: {
+        'type': type,
+        'title': title,
+        'summary': summary,
+        'content': content,
+        'websiteUrl': websiteUrl,
+        'applyUrl': applyUrl,
+        'publishedAt': publishedAt.toIso8601String(),
+      },
+      fileField: 'images',
+      fileNames: fileNames,
+      fileBytes: files,
+      fileFields: fields,
+    );
+    return PublicationItem.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<void> remove(String id) => client.delete('publications/$id');
+}
+
+class VivaService {
+  const VivaService(this.client);
+
+  final ApiClient client;
+
+  Future<List<VivaInterview>> list({
+    String? category,
+    String? subcategory,
+    String? search,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+  }) async {
+    final json = await client.get('vivas', query: {
+      if (category != null) 'category': category,
+      if (subcategory != null) 'subcategory': subcategory,
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      if (dateFrom != null) 'dateFrom': _dateOnly(dateFrom),
+      if (dateTo != null) 'dateTo': _dateOnly(dateTo),
+    });
+    return (json as List<dynamic>)
+        .map((item) => VivaInterview.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ))
+        .toList();
+  }
+
+  Future<VivaInterview> get(String id) async {
+    final json = await client.get('vivas/$id');
+    return VivaInterview.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<List<VivaInterview>> listAdmin() async {
+    final json = await client.get('admin/vivas');
+    return (json as List<dynamic>)
+        .map((item) => VivaInterview.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ))
+        .toList();
+  }
+
+  Future<VivaInterview> getAdmin(String id) async {
+    final json = await client.get('admin/vivas/$id');
+    return VivaInterview.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<VivaInterview> create(Map<String, dynamic> body) async {
+    final json = await client.post('admin/vivas', body: body);
+    return VivaInterview.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<VivaInterview> update(String id, Map<String, dynamic> body) async {
+    final json = await client.put('admin/vivas/$id', body: body);
+    return VivaInterview.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<void> remove(String id) => client.delete('admin/vivas/$id');
+
+  static String _dateOnly(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+}
+
+class MapQuestionService {
+  const MapQuestionService(this.client);
+
+  final ApiClient client;
+
+  Future<List<MapQuestion>> list({
+    String? countryCode,
+    String? subtopic,
+    String? search,
+  }) async {
+    final json = await client.get('maps', query: {
+      if (countryCode != null) 'countryCode': countryCode,
+      if (subtopic != null) 'subtopic': subtopic,
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+    });
+    return (json as List<dynamic>)
+        .map((item) => MapQuestion.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ))
+        .toList();
+  }
+
+  Future<List<String>> subtopics(String countryCode) async {
+    final json = await client.get('maps/subtopics', query: {
+      'countryCode': countryCode,
+    });
+    return (json as List<dynamic>).map((item) => item.toString()).toList();
+  }
+
+  Future<List<MapQuestion>> listAdmin() async {
+    final json = await client.get('admin/map-questions');
+    return (json as List<dynamic>)
+        .map((item) => MapQuestion.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ))
+        .toList();
+  }
+
+  Future<List<MapQuestion>> saveBatch(Map<String, dynamic> body) async {
+    final json = await client.post('admin/map-questions', body: body)
+        as Map<String, dynamic>;
+    return (json['saved'] as List<dynamic>)
+        .map((item) => MapQuestion.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ))
+        .toList();
+  }
+
+  Future<void> remove(String id) => client.delete('admin/map-questions/$id');
+}
+
+class LearningContentService {
+  const LearningContentService(this.client);
+
+  final ApiClient client;
+
+  Future<List<LearningContent>> list({
+    required String kind,
+    String? topic,
+    String? subtopic,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    String? search,
+  }) async {
+    final json = await client.get('learning-content', query: {
+      'kind': kind,
+      if (topic != null) 'topic': topic,
+      if (subtopic != null) 'subtopic': subtopic,
+      if (dateFrom != null) 'dateFrom': _dateOnly(dateFrom),
+      if (dateTo != null) 'dateTo': _dateOnly(dateTo),
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+    });
+    return (json as List<dynamic>)
+        .map((item) => LearningContent.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ))
+        .toList();
+  }
+
+  Future<LearningContent> get(String id) async {
+    final json = await client.get('learning-content/$id');
+    return LearningContent.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<List<LearningContent>> listAdmin({String? kind}) async {
+    final json = await client.get('admin/learning-content', query: {
+      if (kind != null) 'kind': kind,
+    });
+    return (json as List<dynamic>)
+        .map((item) => LearningContent.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ))
+        .toList();
+  }
+
+  Future<List<String>> listTopics({required String kind}) async {
+    final json = await client.get('admin/learning-content/topics', query: {
+      'kind': kind,
+    });
+    return (json as List<dynamic>).map((item) => item.toString()).toList();
+  }
+
+  Future<String> createTopic({
+    required String kind,
+    required String name,
+  }) async {
+    final json = await client.post(
+      'admin/learning-content/topics',
+      body: {'kind': kind, 'name': name},
+    ) as Map<String, dynamic>;
+    return json['name'] as String;
+  }
+
+  Future<List<LearningContent>> bulkSave({
+    required String kind,
+    required String topic,
+    required List<Map<String, dynamic>> items,
+    List<String> fileNames = const [],
+    List<Uint8List> imageFiles = const [],
+  }) async {
+    final dynamic json;
+    if (imageFiles.isEmpty) {
+      json = await client.post(
+        'admin/learning-content/bulk',
+        body: {'kind': kind, 'topic': topic, 'items': items},
+      );
+    } else {
+      json = await client.postMultipartFiles(
+        'admin/learning-content/bulk',
+        fields: {
+          'kind': kind,
+          'topic': topic,
+          'items': jsonEncode(items),
+        },
+        fileField: 'images',
+        fileNames: fileNames,
+        fileBytes: imageFiles,
+      );
+    }
+    final result = json as Map<String, dynamic>;
+    return (result['saved'] as List<dynamic>)
+        .map((item) => LearningContent.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ))
+        .toList();
+  }
+
+  Future<LearningContent> save({
+    required Map<String, dynamic> body,
+    String? fileName,
+    Uint8List? imageBytes,
+    List<String> fileNames = const [],
+    List<Uint8List> imageFiles = const [],
+  }) async {
+    final dynamic json;
+    final names = fileNames.isNotEmpty
+        ? fileNames
+        : fileName == null
+            ? const <String>[]
+            : [fileName];
+    final bytes = imageFiles.isNotEmpty
+        ? imageFiles
+        : imageBytes == null
+            ? const <Uint8List>[]
+            : [imageBytes];
+    if (bytes.isEmpty) {
+      json = await client.post('admin/learning-content', body: body);
+    } else {
+      json = await client.postMultipartFiles(
+        'admin/learning-content',
+        fields: {
+          for (final entry in body.entries)
+            if (entry.value != null)
+              entry.key: entry.value is Map || entry.value is List
+                  ? jsonEncode(entry.value)
+                  : entry.value.toString(),
+        },
+        fileField: fileNames.isNotEmpty ? 'images' : 'image',
+        fileNames: names,
+        fileBytes: bytes,
+      );
+    }
+    return LearningContent.fromJson(Map<String, dynamic>.from(json as Map));
+  }
+
+  Future<void> remove(String id) => client.delete('admin/learning-content/$id');
+
+  static String _dateOnly(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 }

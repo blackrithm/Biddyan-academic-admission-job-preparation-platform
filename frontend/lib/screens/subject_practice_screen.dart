@@ -7,9 +7,11 @@ import '../services/services.dart';
 import '../widgets/brand_navigation.dart';
 import 'mobile_dashboard.dart';
 import '../widgets/interactive_question_card.dart';
+import '../widgets/bookmark_button.dart';
 
 class SubjectPracticeScreen extends StatefulWidget {
-  const SubjectPracticeScreen({super.key, this.topicId, this.topicName, this.showAll = false});
+  const SubjectPracticeScreen(
+      {super.key, this.topicId, this.topicName, this.showAll = false});
 
   final String? topicId;
   final String? topicName;
@@ -39,18 +41,23 @@ class _SubjectPracticeScreenState extends State<SubjectPracticeScreen> {
       }
       return null;
     }
+
     final topic = find(topics);
-    if (topic == null) return QuestionService(apiClient).list(topicId: widget.topicId);
+    if (topic == null)
+      return QuestionService(apiClient).list(topicId: widget.topicId);
     final ids = <String>{};
     void collect(TopicNode node) {
       ids.add(node.id);
-        for (final child in node.children) {
-          collect(child);
-        }
+      for (final child in node.children) {
+        collect(child);
+      }
     }
+
     collect(topic);
     final allQuestions = await QuestionService(apiClient).list();
-    return allQuestions.where((question) => ids.contains(question.topicId)).toList();
+    return allQuestions
+        .where((question) => ids.contains(question.topicId))
+        .toList();
   }
 
   @override
@@ -119,7 +126,8 @@ class _SubjectPracticeScreenState extends State<SubjectPracticeScreen> {
                   child: Padding(
                     padding: EdgeInsets.all(24),
                     child: Center(
-                      child: Text('এই বিষয়ে এখনো কোনো Exam Type যোগ করা হয়নি।'),
+                      child:
+                          Text('এই বিষয়ে এখনো কোনো Exam Type যোগ করা হয়নি।'),
                     ),
                   ),
                 ),
@@ -149,7 +157,6 @@ class _SubjectPracticeScreenState extends State<SubjectPracticeScreen> {
       ),
     );
   }
-
 }
 
 class _QuestionSetSheet extends StatelessWidget {
@@ -194,59 +201,61 @@ class _QuestionSetSheetContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<Question>>(
-          future: questions,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError) {
-              return Center(child: Text('প্রশ্ন লোড করা যায়নি: ${snapshot.error}'));
-            }
-            final rows = snapshot.data ?? const <Question>[];
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: AppConstants.primary,
-                          ),
-                        ),
+      future: questions,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+              child: Text('প্রশ্ন লোড করা যায়নি: ${snapshot.error}'));
+        }
+        final rows = snapshot.data ?? const <Question>[];
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: AppConstants.primary,
                       ),
-                      Text('${rows.length}টি প্রশ্ন',
-                          style: const TextStyle(color: AppConstants.mutedText)),
-                      if (showClose) IconButton(
-                        tooltip: 'বন্ধ করুন',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: rows.isEmpty
-                      ? const Center(child: Text('এই Exam Type-এ কোনো প্রশ্ন নেই'))
-                      : ListView.builder(
-                          controller: scrollController,
-                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
-                          itemCount: rows.length,
-                          itemBuilder: (context, index) => InteractiveQuestionCard(
-                            index: index + 1,
-                            question: rows[index],
-                          ),
-                        ),
-                ),
-              ],
-            );
-          },
+                  Text('${rows.length}টি প্রশ্ন',
+                      style: const TextStyle(color: AppConstants.mutedText)),
+                  if (showClose)
+                    IconButton(
+                      tooltip: 'বন্ধ করুন',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: rows.isEmpty
+                  ? const Center(child: Text('এই Exam Type-এ কোনো প্রশ্ন নেই'))
+                  : ListView.builder(
+                      controller: scrollController,
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
+                      itemCount: rows.length,
+                      itemBuilder: (context, index) => InteractiveQuestionCard(
+                        index: index + 1,
+                        question: rows[index],
+                      ),
+                    ),
+            ),
+          ],
         );
+      },
+    );
   }
 }
 
@@ -264,7 +273,6 @@ class _InteractiveQuestionCard extends StatefulWidget {
 class _InteractiveQuestionCardState extends State<_InteractiveQuestionCard> {
   bool _showAnswer = false;
   bool _showExplanation = false;
-  bool _bookmarked = false;
   String? _selectedOption;
 
   static const _labels = ['ক', 'খ', 'গ', 'ঘ'];
@@ -294,16 +302,10 @@ class _InteractiveQuestionCardState extends State<_InteractiveQuestionCard> {
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: _bookmarked ? 'বুকমার্ক সরান' : 'বুকমার্ক করুন',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => setState(() => _bookmarked = !_bookmarked),
-                  icon: Icon(
-                    _bookmarked ? Icons.bookmark : Icons.bookmark_border,
-                    color: _bookmarked
-                        ? AppConstants.accent
-                        : AppConstants.mutedText,
-                  ),
+                BookmarkButton(
+                  itemType: 'question',
+                  itemId: question.id,
+                  activeColor: AppConstants.accent,
                 ),
               ],
             ),
@@ -333,12 +335,13 @@ class _InteractiveQuestionCardState extends State<_InteractiveQuestionCard> {
                   _ActionChip(
                     icon: Icons.lightbulb_outline,
                     label: 'ব্যাখ্যা',
-                    onPressed: () => setState(
-                        () => _showExplanation = !_showExplanation),
+                    onPressed: () =>
+                        setState(() => _showExplanation = !_showExplanation),
                   ),
               ],
             ),
-            if (_showExplanation && question.explanation?.trim().isNotEmpty == true)
+            if (_showExplanation &&
+                question.explanation?.trim().isNotEmpty == true)
               Container(
                 width: double.infinity,
                 margin: const EdgeInsets.only(top: 10),
@@ -391,9 +394,13 @@ class _OptionRow extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: correct || incorrect || selected ? 0.1 : 0.03),
+            color: color.withValues(
+                alpha: correct || incorrect || selected ? 0.1 : 0.03),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color == Colors.transparent ? const Color(0xFFE5E8E7) : color),
+            border: Border.all(
+                color: color == Colors.transparent
+                    ? const Color(0xFFE5E8E7)
+                    : color),
           ),
           child: Row(
             children: [
@@ -404,13 +411,17 @@ class _OptionRow extends StatelessWidget {
                     : color,
                 child: Text(label,
                     style: TextStyle(
-                        color: color == Colors.transparent ? AppConstants.primary : Colors.white,
+                        color: color == Colors.transparent
+                            ? AppConstants.primary
+                            : Colors.white,
                         fontWeight: FontWeight.w700)),
               ),
               const SizedBox(width: 10),
               Expanded(child: Text(text)),
-              if (correct) const Icon(Icons.check_circle, color: Colors.green, size: 20),
-              if (incorrect) const Icon(Icons.cancel, color: AppConstants.accent, size: 20),
+              if (correct)
+                const Icon(Icons.check_circle, color: Colors.green, size: 20),
+              if (incorrect)
+                const Icon(Icons.cancel, color: AppConstants.accent, size: 20),
             ],
           ),
         ),
@@ -420,7 +431,8 @@ class _OptionRow extends StatelessWidget {
 }
 
 class _ActionChip extends StatelessWidget {
-  const _ActionChip({required this.icon, required this.label, required this.onPressed});
+  const _ActionChip(
+      {required this.icon, required this.label, required this.onPressed});
 
   final IconData icon;
   final String label;

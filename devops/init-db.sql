@@ -16,12 +16,24 @@ CREATE TABLE topics (
     name VARCHAR(255) NOT NULL,
     parent_id UUID REFERENCES topics(id) ON DELETE CASCADE,
     sort_order INTEGER NOT NULL DEFAULT 0,
-    question_type VARCHAR(16) NOT NULL DEFAULT 'mcq' CHECK (question_type IN ('mcq', 'written')),
+    question_type VARCHAR(16) NOT NULL DEFAULT 'mcq' CHECK (question_type IN ('mcq', 'written', 'video')),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 -- B-Tree index for quick resolution of subtopic listings
 CREATE INDEX idx_topics_parent_id ON topics(parent_id);
+
+CREATE TABLE topic_videos (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    topic_id UUID NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    video_url TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_topic_videos_topic_created
+    ON topic_videos(topic_id, created_at DESC);
 
 -- Default Biddyan taxonomy: one main category is selected before its
 -- sub-categories and questions are assigned.
@@ -340,3 +352,147 @@ CREATE TABLE user_answers (
 );
 
 CREATE INDEX idx_user_answers_attempt_id ON user_answers(attempt_id);
+
+-- 8. Admin-authored books, notes, and slides
+CREATE TABLE book_documents (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    title VARCHAR(255) NOT NULL,
+    subtitle VARCHAR(500) NOT NULL DEFAULT '',
+    book_type VARCHAR(16) NOT NULL
+        CHECK (book_type IN ('book', 'notes', 'slides')),
+    topic_id UUID NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+    brand_header VARCHAR(120) NOT NULL DEFAULT 'CUSTOM',
+    logo_data_url TEXT,
+    content JSONB NOT NULL DEFAULT '{"pages":[{"blocks":[]}]}',
+    is_published BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_book_documents_published_topic
+    ON book_documents(topic_id, updated_at DESC)
+    WHERE is_published = TRUE;
+
+CREATE INDEX idx_book_documents_updated_at
+    ON book_documents(updated_at DESC);
+
+CREATE TABLE viva_interviews (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    title TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (category IN (
+        'bcs',
+        'bank',
+        'teacher_registration',
+        'bar_council',
+        'non_cadre',
+        'government_job',
+        'private_job'
+    )),
+    subcategory TEXT CHECK (subcategory IS NULL OR subcategory IN (
+        'administration',
+        'foreign_service',
+        'police',
+        'customs',
+        'health',
+        'teacher',
+        'other'
+    )),
+    candidate_gender TEXT NOT NULL DEFAULT 'male'
+        CHECK (candidate_gender IN ('male', 'female')),
+    summary TEXT NOT NULL DEFAULT '',
+    interview_date DATE NOT NULL,
+    turns JSONB NOT NULL CHECK (jsonb_typeof(turns) = 'array'),
+    is_published BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_viva_interviews_published_date
+    ON viva_interviews(interview_date DESC)
+    WHERE is_published = TRUE;
+
+CREATE INDEX idx_viva_interviews_category
+    ON viva_interviews(category);
+
+CREATE INDEX idx_viva_interviews_subcategory
+    ON viva_interviews(subcategory);
+
+CREATE TABLE map_questions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    country_code CHAR(2) NOT NULL CHECK (country_code ~ '^[A-Z]{2}$'),
+    country_name TEXT NOT NULL,
+    subtopic TEXT NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    explanation TEXT NOT NULL DEFAULT '',
+    is_published BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_map_questions_country_topic
+    ON map_questions(country_code, subtopic);
+
+CREATE INDEX idx_map_questions_published
+    ON map_questions(country_code, created_at DESC)
+    WHERE is_published = TRUE;
+
+CREATE TABLE learning_content (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    kind TEXT NOT NULL CHECK (kind IN (
+        'current_affair',
+        'grammar',
+        'photo_card',
+        'math_trick',
+        'vocabulary',
+        'english_booster',
+        'translation'
+    )),
+    topic TEXT NOT NULL,
+    subtopic TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    image_url TEXT,
+    image_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
+    published_at DATE NOT NULL DEFAULT CURRENT_DATE,
+    is_published BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_learning_content_kind_topic_date
+    ON learning_content(kind, topic, published_at DESC)
+    WHERE is_published = TRUE;
+
+CREATE INDEX idx_learning_content_subtopic
+    ON learning_content(kind, topic, subtopic);
+
+CREATE TABLE learning_content_topics (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    kind TEXT NOT NULL CHECK (kind IN (
+        'current_affair',
+        'grammar',
+        'photo_card',
+        'math_trick',
+        'vocabulary',
+        'english_booster',
+        'translation'
+    )),
+    name TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (kind, name)
+);
+
+CREATE TABLE user_bookmarks (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_type TEXT NOT NULL CHECK (item_type IN ('question', 'learning_content')),
+    item_id UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (user_id, item_type, item_id)
+);
+
+CREATE INDEX idx_user_bookmarks_user_type_created
+    ON user_bookmarks(user_id, item_type, created_at DESC);

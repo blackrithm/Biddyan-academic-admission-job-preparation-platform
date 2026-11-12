@@ -9,13 +9,27 @@ import '../models/models.dart';
 import '../providers/providers.dart';
 import '../services/services.dart';
 import '../widgets/brand_navigation.dart';
+import '../widgets/bookmark_button.dart';
+import '../widgets/video_embed.dart';
 import 'mobile_dashboard.dart';
 
 class SubjectCatalogScreen extends ConsumerStatefulWidget {
-  const SubjectCatalogScreen({super.key, this.categoryName, this.createExam = false});
+  const SubjectCatalogScreen({
+    super.key,
+    this.categoryName,
+    this.createExam = false,
+    this.topicService,
+    this.questionService,
+    this.writtenQuestionService,
+    this.videoService,
+  });
 
   final String? categoryName;
   final bool createExam;
+  final TopicService? topicService;
+  final QuestionService? questionService;
+  final WrittenQuestionService? writtenQuestionService;
+  final TopicVideoService? videoService;
 
   @override
   ConsumerState<SubjectCatalogScreen> createState() =>
@@ -43,9 +57,15 @@ class _SubjectCatalogScreenState extends ConsumerState<SubjectCatalogScreen> {
   }
 
   Future<_CatalogData> _loadCatalog() async {
-    final topics = await TopicService(apiClient).getTree();
-    final questions = await QuestionService(apiClient).list();
-    final writtenQuestions = await WrittenQuestionService(apiClient).list();
+    final topics =
+        await (widget.topicService ?? TopicService(apiClient)).getTree();
+    final questions =
+        await (widget.questionService ?? QuestionService(apiClient)).list();
+    final writtenQuestions = await (widget.writtenQuestionService ??
+            WrittenQuestionService(apiClient))
+        .list();
+    final videos =
+        await (widget.videoService ?? TopicVideoService(apiClient)).list();
     final requestedCategory = _canonicalCategory(widget.categoryName);
 
     TopicNode? findCategory(List<TopicNode> nodes) {
@@ -68,6 +88,7 @@ class _SubjectCatalogScreenState extends ConsumerState<SubjectCatalogScreen> {
         topics: topics,
         questions: questions,
         writtenQuestions: writtenQuestions,
+        videos: videos,
       );
     }
 
@@ -87,12 +108,14 @@ class _SubjectCatalogScreenState extends ConsumerState<SubjectCatalogScreen> {
       topics: [category],
       questions: questions
           .where((question) =>
-            categoryIds.contains(question.topicId) ||
-            question.topicName?.toLowerCase() == categoryName)
+              categoryIds.contains(question.topicId) ||
+              question.topicName?.toLowerCase() == categoryName)
           .toList(),
       writtenQuestions: writtenQuestions
           .where((question) => categoryIds.contains(question.topicId))
           .toList(),
+      videos:
+          videos.where((video) => categoryIds.contains(video.topicId)).toList(),
     );
   }
 
@@ -101,6 +124,7 @@ class _SubjectCatalogScreenState extends ConsumerState<SubjectCatalogScreen> {
     return switch (name.trim().toLowerCase()) {
       'bcs প্রস্তুতি' => 'bcs',
       'ব্যাংক জব' => 'bank',
+      'class 1-8' => 'class1-8',
       _ => name.trim().toLowerCase(),
     };
   }
@@ -133,7 +157,7 @@ class _SubjectCatalogScreenState extends ConsumerState<SubjectCatalogScreen> {
                   child: Text('বিষয় লোড করা যায়নি: ${snapshot.error}'),
                 );
               }
-                final filtered = snapshot.data!.topics;
+              final filtered = snapshot.data!.topics;
               return Center(
                   child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),
@@ -174,6 +198,11 @@ class _SubjectCatalogScreenState extends ConsumerState<SubjectCatalogScreen> {
                         roots: _topicsByQuestionType(filtered, 'written'),
                         questions: snapshot.data!.questions,
                         writtenQuestions: snapshot.data!.writtenQuestions,
+                      ),
+                      const SizedBox(height: 20),
+                      _CatalogVideoSection(
+                        roots: _topicsByQuestionType(filtered, 'video'),
+                        videos: snapshot.data!.videos,
                       ),
                       if (filtered.isEmpty) ...[
                         const SizedBox(height: 24),
@@ -228,6 +257,7 @@ class _CatalogData {
     required this.topics,
     required this.questions,
     required this.writtenQuestions,
+    required this.videos,
   });
 
   final TopicNode? category;
@@ -235,6 +265,7 @@ class _CatalogData {
   final List<TopicNode> topics;
   final List<Question> questions;
   final List<WrittenQuestion> writtenQuestions;
+  final List<TopicVideo> videos;
 }
 
 List<TopicNode> _topicsByQuestionType(List<TopicNode> nodes, String type) {
@@ -276,14 +307,34 @@ class _CatalogTopicSection extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              title,
-              style: const TextStyle(
+          Center(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
                 color: AppConstants.primary,
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    title == 'MCQ Section'
+                        ? Icons.quiz_outlined
+                        : Icons.edit_note_outlined,
+                    color: Colors.white,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -301,6 +352,109 @@ class _CatalogTopicSection extends StatelessWidget {
               autoOpenCreate: autoOpenCreate,
             ),
         ],
+      );
+}
+
+class _CatalogVideoSection extends StatelessWidget {
+  const _CatalogVideoSection({required this.roots, required this.videos});
+
+  final List<TopicNode> roots;
+  final List<TopicVideo> videos;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppConstants.primary,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.video_library_outlined,
+                      color: Colors.white, size: 19),
+                  SizedBox(width: 8),
+                  Text(
+                    'Video Section',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (roots.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 18),
+              child:
+                  Center(child: Text('এই category-তে কোনো video topic নেই।')),
+            )
+          else
+            for (final root in roots)
+              _VideoTopicBranch(node: root, videos: videos),
+        ],
+      );
+}
+
+class _VideoTopicBranch extends StatelessWidget {
+  const _VideoTopicBranch({required this.node, required this.videos});
+
+  final TopicNode node;
+  final List<TopicVideo> videos;
+
+  @override
+  Widget build(BuildContext context) {
+    final topicVideos =
+        videos.where((video) => video.topicId == node.id).toList();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        key: ValueKey('video-topic-${node.id}'),
+        leading: const Icon(Icons.video_library_outlined,
+            color: AppConstants.primary),
+        title: Text(node.name,
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text('${topicVideos.length}টি ভিডিও'),
+        children: [
+          for (final video in topicVideos) _VideoEntryExpansion(video: video),
+          for (final child in node.children)
+            Padding(
+              padding: const EdgeInsets.only(left: 14),
+              child: _VideoTopicBranch(node: child, videos: videos),
+            ),
+          if (topicVideos.isEmpty && node.children.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(14),
+              child: Text('এখনো কোনো ভিডিও যোগ করা হয়নি।'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VideoEntryExpansion extends StatelessWidget {
+  const _VideoEntryExpansion({required this.video});
+
+  final TopicVideo video;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+        key: ValueKey('topic-video-${video.id}'),
+        leading: const Icon(Icons.play_circle_outline),
+        title: Text(video.title),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+        children: [VideoEmbed(videoUrl: video.videoUrl)],
       );
 }
 
@@ -456,10 +610,12 @@ class _QuestionBankSets extends StatelessWidget {
     final previousYears = <String>{};
     final questionSets = <String>{};
     for (final question in questions) {
-      if (question.examType?.isNotEmpty == true) examTypes.add(question.examType!);
+      if (question.examType?.isNotEmpty == true)
+        examTypes.add(question.examType!);
       previousYears.addAll(
         question.previousYears.where(
-          (year) => categoryName == null ||
+          (year) =>
+              categoryName == null ||
               year.toLowerCase().contains(categoryName!.toLowerCase()) ||
               (categoryName!.toLowerCase() == 'bcs' &&
                   year.toLowerCase().contains('bcs')) ||
@@ -484,18 +640,19 @@ class _QuestionBankSets extends StatelessWidget {
         _QuestionBankEntry(
           label: type,
           caption: 'Exam Type',
-          questions: questions.where((question) => question.examType == type).toList(),
+          questions:
+              questions.where((question) => question.examType == type).toList(),
         ),
       for (final year in previousYears)
         _QuestionBankEntry(
           label: year,
           caption: 'Previous Year',
-            questions: questions
+          questions: questions
               .where((question) => question.previousYears.contains(year))
               .toList(),
         ),
     ];
-      final visibleEntries = entries.take(3).toList();
+    final visibleEntries = entries.take(3).toList();
 
     return Card(
       color: AppConstants.primary.withValues(alpha: 0.08),
@@ -526,7 +683,8 @@ class _QuestionBankSets extends StatelessWidget {
             if (entries.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(12),
-                child: Text('এই category-তে এখনো কোনো question bank যোগ করা হয়নি।'),
+                child: Text(
+                    'এই category-তে এখনো কোনো question bank যোগ করা হয়নি।'),
               ),
             for (final entry in visibleEntries)
               ListTile(
@@ -604,8 +762,8 @@ class _QuestionBankListSheetState extends State<_QuestionBankListSheet> {
         if (question.topicName?.isNotEmpty == true) question.topicName!,
     }.toList();
     final filtered = widget.questions.where((question) {
-      final text = '${question.questionText} ${question.topicName ?? ''}'
-          .toLowerCase();
+      final text =
+          '${question.questionText} ${question.topicName ?? ''}'.toLowerCase();
       final matchesSearch = _query.isEmpty || text.contains(_query);
       final matchesFilter = _filter == 'সব' || question.topicName == _filter;
       return matchesSearch && matchesFilter;
@@ -714,8 +872,6 @@ class _QuestionBankListCard extends StatefulWidget {
 }
 
 class _QuestionBankListCardState extends State<_QuestionBankListCard> {
-  bool _bookmarked = false;
-
   @override
   Widget build(BuildContext context) {
     final question = widget.question;
@@ -736,15 +892,12 @@ class _QuestionBankListCardState extends State<_QuestionBankListCard> {
                           color: AppConstants.mutedText,
                           fontWeight: FontWeight.w700)),
                 ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: _bookmarked ? 'বুকমার্ক সরান' : 'বুকমার্ক করুন',
-                  onPressed: () => setState(() => _bookmarked = !_bookmarked),
-                  icon: Icon(
-                    _bookmarked ? Icons.favorite : Icons.favorite_border,
-                    color: const Color(0xFFE85B61),
-                    size: 19,
-                  ),
+                BookmarkButton(
+                  itemType: 'question',
+                  itemId: question.id,
+                  activeIcon: Icons.favorite,
+                  inactiveIcon: Icons.favorite_border,
+                  activeColor: const Color(0xFFE85B61),
                 ),
                 const SizedBox(width: 5),
                 Text(question.topicName ?? 'SSC'),
@@ -761,7 +914,12 @@ class _QuestionBankListCardState extends State<_QuestionBankListCard> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
-                  '${['ক', 'খ', 'গ', 'ঘ'][optionIndex]}. ${question.options[optionIndex]}',
+                  '${[
+                    'ক',
+                    'খ',
+                    'গ',
+                    'ঘ'
+                  ][optionIndex]}. ${question.options[optionIndex]}',
                   style: const TextStyle(color: Color(0xFF39474A)),
                 ),
               ),
@@ -772,7 +930,9 @@ class _QuestionBankListCardState extends State<_QuestionBankListCard> {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    question.questionSet ?? question.examType ?? 'Question Bank',
+                    question.questionSet ??
+                        question.examType ??
+                        'Question Bank',
                     style: const TextStyle(color: AppConstants.mutedText),
                   ),
                 ),
@@ -791,8 +951,10 @@ class _QuestionBankListCardState extends State<_QuestionBankListCard> {
 
   void _showAnswer(BuildContext context) {
     final question = widget.question;
-    final answerIndex = ['A', 'B', 'C', 'D'].indexOf(question.correctOption ?? '');
-    final answer = answerIndex >= 0 ? question.options[answerIndex] : 'উত্তর দেওয়া হয়নি';
+    final answerIndex =
+        ['A', 'B', 'C', 'D'].indexOf(question.correctOption ?? '');
+    final answer =
+        answerIndex >= 0 ? question.options[answerIndex] : 'উত্তর দেওয়া হয়নি';
     showModalBottomSheet<void>(
       context: context,
       builder: (context) => Padding(
@@ -801,9 +963,11 @@ class _QuestionBankListCardState extends State<_QuestionBankListCard> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('সঠিক উত্তর', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            const Text('সঠিক উত্তর',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             const SizedBox(height: 8),
-            Text(answer, style: const TextStyle(color: Colors.green, fontSize: 17)),
+            Text(answer,
+                style: const TextStyle(color: Colors.green, fontSize: 17)),
             if (question.explanation?.isNotEmpty == true) ...[
               const SizedBox(height: 12),
               Text('ব্যাখ্যা: ${question.explanation}'),
@@ -906,9 +1070,13 @@ class _TopicBrowserState extends State<_TopicBrowser> {
   int _questionCount(TopicNode topic) {
     final ids = _descendantIds(topic);
     if (topic.questionType == 'written') {
-      return widget.writtenQuestions.where((question) => ids.contains(question.topicId)).length;
+      return widget.writtenQuestions
+          .where((question) => ids.contains(question.topicId))
+          .length;
     }
-    return widget.questions.where((question) => ids.contains(question.topicId)).length;
+    return widget.questions
+        .where((question) => ids.contains(question.topicId))
+        .length;
   }
 
   Set<String> _descendantIds(TopicNode topic) {
@@ -983,13 +1151,15 @@ class _TopicBrowserState extends State<_TopicBrowser> {
                     decoration: const InputDecoration(
                       hintText: 'Custom Practice Exam',
                       isDense: true,
-                      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                     ),
                   ),
                   const SizedBox(height: 12),
                   const Align(
                     alignment: Alignment.centerLeft,
-                    child: Text('Topics ও question count', style: TextStyle(fontWeight: FontWeight.w800)),
+                    child: Text('Topics ও question count',
+                        style: TextStyle(fontWeight: FontWeight.w800)),
                   ),
                   const SizedBox(height: 6),
                   for (final topic in topics)
@@ -1000,11 +1170,13 @@ class _TopicBrowserState extends State<_TopicBrowser> {
                         children: [
                           Checkbox(
                             visualDensity: VisualDensity.compact,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
                             value: selectedCounts.containsKey(topic.id),
                             onChanged: (selected) => setDialogState(() {
                               if (selected == true) {
-                                selectedCounts[topic.id] = _questionCount(topic).clamp(1, 50);
+                                selectedCounts[topic.id] =
+                                    _questionCount(topic).clamp(1, 50);
                               } else {
                                 selectedCounts.remove(topic.id);
                               }
@@ -1017,7 +1189,8 @@ class _TopicBrowserState extends State<_TopicBrowser> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(topic.name),
-                                Text('${_questionCount(topic)}টি প্রশ্ন available'),
+                                Text(
+                                    '${_questionCount(topic)}টি প্রশ্ন available'),
                               ],
                             ),
                           ),
@@ -1047,11 +1220,13 @@ class _TopicBrowserState extends State<_TopicBrowser> {
                                     keyboardType: TextInputType.number,
                                     decoration: const InputDecoration(
                                       isDense: true,
-                                      contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                                      contentPadding: EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 10),
                                     ),
                                     onChanged: (value) {
                                       final count = int.tryParse(value);
-                                      if (count != null && count > 0) selectedCounts[topic.id] = count;
+                                      if (count != null && count > 0)
+                                        selectedCounts[topic.id] = count;
                                     },
                                   ),
                                 ],
@@ -1066,13 +1241,16 @@ class _TopicBrowserState extends State<_TopicBrowser> {
                     builder: (context, constraints) {
                       final columns = constraints.maxWidth >= 360 ? 2 : 1;
                       final gap = 12.0;
-                      final fieldWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
+                      final fieldWidth =
+                          (constraints.maxWidth - gap * (columns - 1)) /
+                              columns;
                       Widget numberField(
                         String label,
                         TextEditingController controller,
                         String hint, {
                         bool decimal = true,
-                      }) => SizedBox(
+                      }) =>
+                          SizedBox(
                             width: fieldWidth,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1081,12 +1259,14 @@ class _TopicBrowserState extends State<_TopicBrowser> {
                                 TextField(
                                   controller: controller,
                                   keyboardType: decimal
-                                      ? const TextInputType.numberWithOptions(decimal: true)
+                                      ? const TextInputType.numberWithOptions(
+                                          decimal: true)
                                       : TextInputType.number,
                                   decoration: InputDecoration(
                                     hintText: hint,
                                     isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 13),
                                   ),
                                 ),
                               ],
@@ -1096,10 +1276,14 @@ class _TopicBrowserState extends State<_TopicBrowser> {
                         spacing: gap,
                         runSpacing: 12,
                         children: [
-                          numberField('Pass mark', passController, 'Auto · 40%'),
-                          numberField('Per question mark', perQuestionMarkController, '1.0'),
-                          numberField('Negative mark', negativeController, '0.25'),
-                          numberField('Minutes', durationController, '30', decimal: false),
+                          numberField(
+                              'Pass mark', passController, 'Auto · 40%'),
+                          numberField('Per question mark',
+                              perQuestionMarkController, '1.0'),
+                          numberField(
+                              'Negative mark', negativeController, '0.25'),
+                          numberField('Minutes', durationController, '30',
+                              decimal: false),
                         ],
                       );
                     },
@@ -1109,22 +1293,32 @@ class _TopicBrowserState extends State<_TopicBrowser> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('বাতিল')),
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('বাতিল')),
             FilledButton(
               onPressed: selectedCounts.isEmpty
                   ? null
                   : () {
-                      final perQuestionMark = double.tryParse(perQuestionMarkController.text) ?? 1;
+                      final perQuestionMark =
+                          double.tryParse(perQuestionMarkController.text) ?? 1;
                       Navigator.pop(context, {
-                      'topicQuestions': [
-                        for (final entry in selectedCounts.entries)
-                          {'topicId': entry.key, 'questionCount': entry.value},
-                      ],
-                      'perQuestionMark': perQuestionMark,
-                      'passMark': double.tryParse(passController.text),
-                      'negativeMarking': double.tryParse(negativeController.text) ?? 0.25,
-                      'durationMinutes': int.tryParse(durationController.text) ?? 30,
-                      'title': titleController.text.trim().isEmpty ? 'Custom Practice Exam' : titleController.text.trim(),
+                        'topicQuestions': [
+                          for (final entry in selectedCounts.entries)
+                            {
+                              'topicId': entry.key,
+                              'questionCount': entry.value
+                            },
+                        ],
+                        'perQuestionMark': perQuestionMark,
+                        'passMark': double.tryParse(passController.text),
+                        'negativeMarking':
+                            double.tryParse(negativeController.text) ?? 0.25,
+                        'durationMinutes':
+                            int.tryParse(durationController.text) ?? 30,
+                        'title': titleController.text.trim().isEmpty
+                            ? 'Custom Practice Exam'
+                            : titleController.text.trim(),
                       });
                     },
               child: const Text('Create Exam'),
@@ -1152,11 +1346,11 @@ class _TopicBrowserState extends State<_TopicBrowser> {
       if (mounted) await _showCreatedExamDialog(exam);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('পরীক্ষা তৈরি করা যায়নি: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('পরীক্ষা তৈরি করা যায়নি: $error')));
       }
-
     }
-  perQuestionMarkController.dispose();
+    perQuestionMarkController.dispose();
   }
 
   Iterable<TopicNode> _flatten(List<TopicNode> nodes) sync* {
@@ -1179,13 +1373,16 @@ class _TopicBrowserState extends State<_TopicBrowser> {
           children: [
             const Text('এই link share করলে অন্যরা সরাসরি exam দিতে পারবে:'),
             const SizedBox(height: 10),
-            SelectableText(shareUrl, style: const TextStyle(fontSize: 12, color: AppConstants.primary)),
+            SelectableText(shareUrl,
+                style:
+                    const TextStyle(fontSize: 12, color: AppConstants.primary)),
           ],
         ),
         actions: [
           TextButton.icon(
             onPressed: () async {
-              final shareUri = Uri.parse('https://wa.me/?text=${Uri.encodeComponent('${exam.title}\\n$shareUrl')}');
+              final shareUri = Uri.parse(
+                  'https://wa.me/?text=${Uri.encodeComponent('${exam.title}\\n$shareUrl')}');
               await launchUrl(shareUri, mode: LaunchMode.externalApplication);
               if (dialogContext.mounted) Navigator.pop(dialogContext);
             },
@@ -1196,7 +1393,9 @@ class _TopicBrowserState extends State<_TopicBrowser> {
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: shareUrl));
               if (dialogContext.mounted) Navigator.pop(dialogContext);
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Exam link copied')));
+              if (mounted)
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Exam link copied')));
             },
             icon: const Icon(Icons.copy_outlined),
             label: const Text('Copy link'),
@@ -1222,7 +1421,13 @@ class _TopicBrowserState extends State<_TopicBrowser> {
 }
 
 class _TopicActionCard extends StatelessWidget {
-  const _TopicActionCard({required this.topic, required this.questionCount, required this.hasChildren, required this.onOpen, required this.onAllQuestions, required this.onRandomExam});
+  const _TopicActionCard(
+      {required this.topic,
+      required this.questionCount,
+      required this.hasChildren,
+      required this.onOpen,
+      required this.onAllQuestions,
+      required this.onRandomExam});
 
   final TopicNode topic;
   final int questionCount;
@@ -1311,7 +1516,9 @@ class _TopicActionCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _TopicButton(
-                    label: topic.questionType == 'written' ? 'Read Written' : 'All Questions',
+                    label: topic.questionType == 'written'
+                        ? 'Read Written'
+                        : 'All Questions',
                     background: const Color(0xFFDCD9FF),
                     onPressed: questionCount == 0 ? null : onAllQuestions,
                   ),
@@ -1329,7 +1536,9 @@ class _TopicActionCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: _TopicButton(
-                    label: topic.questionType == 'written' ? 'Written Exam' : 'Create Exam',
+                    label: topic.questionType == 'written'
+                        ? 'Written Exam'
+                        : 'Create Exam',
                     background: const Color(0xFFE2E7EF),
                     onPressed: questionCount == 0 ? null : onRandomExam,
                   ),
@@ -1344,7 +1553,8 @@ class _TopicActionCard extends StatelessWidget {
 }
 
 class _TopicButton extends StatelessWidget {
-  const _TopicButton({required this.label, required this.background, required this.onPressed});
+  const _TopicButton(
+      {required this.label, required this.background, required this.onPressed});
 
   final String label;
   final Color background;
@@ -1363,7 +1573,8 @@ class _TopicButton extends StatelessWidget {
           disabledForegroundColor: const Color(0x88202938),
           minimumSize: Size.zero,
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
           textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
         ),
         child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),

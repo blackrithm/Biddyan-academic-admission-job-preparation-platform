@@ -12,8 +12,8 @@ export class TopicController {
     if (!name) {
       return res.status(400).json({ error: 'Topic name is required' });
     }
-    if (!['mcq', 'written'].includes(questionType)) {
-      return res.status(400).json({ error: 'question_type must be mcq or written' });
+    if (!['mcq', 'written', 'video'].includes(questionType)) {
+      return res.status(400).json({ error: 'question_type must be mcq, written or video' });
     }
 
     try {

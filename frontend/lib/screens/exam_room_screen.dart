@@ -81,12 +81,26 @@ class _ExamRoomScreenState extends ConsumerState<ExamRoomScreen> {
   }
 
   Future<void> _submit(ExamSessionNotifier notifier) async {
-    ScaffoldMessenger.of(context).showSnackBar(
+    if (ref.read(examSessionNotifierProvider).isSubmitting) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
       const SnackBar(content: Text('আপনার উত্তর সাবমিট হচ্ছে...')),
     );
-    final result = await notifier.submit();
-    if (!mounted) return;
-    context.go('/result/${result.attemptId}');
+    try {
+      final result = await notifier.submit();
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      context.go('/result/${result.attemptId}');
+    } catch (_) {
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('সাবমিট করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।'),
+        ),
+      );
+    }
   }
 }
 

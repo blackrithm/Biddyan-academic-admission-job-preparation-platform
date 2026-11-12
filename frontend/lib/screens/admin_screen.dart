@@ -63,6 +63,16 @@ class _AdminManagementHub extends StatelessWidget {
           'মোবাইল পেমেন্ট যাচাই করে approve বা fail করুন',
           Icons.payments_outlined,
           '/admin/exam-batch-enrollers'),
+        _AdminOption(
+          'ভিডিও কোর্স',
+          'কোর্স, মডিউল, YouTube lesson, নোট ও পরীক্ষা তৈরি করুন',
+          Icons.ondemand_video_outlined,
+          '/admin/courses'),
+        _AdminOption(
+          'Course Payment Review',
+          'কোর্স enrollment-এর mobile banking পেমেন্ট যাচাই করুন',
+          Icons.fact_check_outlined,
+          '/admin/course-payments'),
       _AdminOption('Photo & Share', 'ছবি, banner ও media share করুন',
           Icons.photo_library_outlined, '/admin/media'),
       _AdminOption(
@@ -73,10 +83,40 @@ class _AdminManagementHub extends StatelessWidget {
       _AdminOption('Notification পরিচালনা', 'শিক্ষার্থীদের notice publish করুন',
           Icons.notifications_active_outlined, '/admin/notifications'),
       _AdminOption(
+          'Book Maker',
+          'নিজস্ব বই, notes ও slides তৈরি করে PDF হিসেবে প্রকাশ করুন',
+          Icons.menu_book_outlined,
+          '/admin/book-maker'),
+        _AdminOption(
           'Books, PDF & Materials',
           'Book, PDF ও study material যোগ করুন',
           Icons.menu_book_outlined,
           '/admin/materials'),
+          _AdminOption(
+            'Real Viva পরিচালনা',
+            'JSON transcript upload, update ও publish করুন',
+            Icons.record_voice_over_outlined,
+            '/admin/vivas'),
+            _AdminOption(
+              'Maps প্রশ্ন পরিচালনা',
+              'Country ও subtopic অনুযায়ী map question JSON upload করুন',
+              Icons.public_outlined,
+              '/admin/maps'),
+              _AdminOption(
+                'ভিডিও পরিচালনা',
+                'Video topic/subtopic-এ YouTube বা Facebook link যোগ করুন',
+                Icons.video_library_outlined,
+                '/admin/videos'),
+              _AdminOption(
+                'Learning Content পরিচালনা',
+                'Vocabulary, English, Translation, News, Grammar ও আরও content upload করুন',
+                Icons.auto_stories_outlined,
+                '/admin/learning-content'),
+      _AdminOption(
+          'চাকরি / রুটিন / ফলাফল',
+          'PDF দিয়ে চাকরির বিজ্ঞপ্তি, পরীক্ষার রুটিন ও ফলাফল publish করুন',
+          Icons.description_outlined,
+          '/admin/publications'),
       _AdminOption('Question Bank', 'Question set upload ও manage করুন',
           Icons.library_books_outlined, '/admin/question-bank'),
       _AdminOption(
@@ -86,9 +126,12 @@ class _AdminManagementHub extends StatelessWidget {
           '/admin/results'),
     ];
     return LayoutBuilder(
-      builder: (context, constraints) => ListView(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
-        children: [
+      builder: (context, constraints) => Center(
+        child: SizedBox(
+          width: constraints.maxWidth.clamp(0.0, 900.0),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+            children: [
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: Text('কী পরিচালনা করবেন?',
@@ -115,7 +158,9 @@ class _AdminManagementHub extends StatelessWidget {
               ),
             ),
           ],
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

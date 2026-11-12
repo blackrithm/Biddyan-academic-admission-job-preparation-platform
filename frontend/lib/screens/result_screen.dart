@@ -44,8 +44,8 @@ class ResultScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 20),
               _SummaryGrid(
-                totalExaminees: result?.totalExaminees ?? 1530,
-                passCount: 642,
+                totalExaminees: result?.totalExaminees ?? 0,
+                passCount: result?.passCount ?? 0,
                 cutMark: exam?.passMark ?? cutMark.toDouble(),
                 totalQuestions: exam?.questions.length ?? 0,
                 correctCount: result?.correctCount ?? 0,
@@ -384,7 +384,7 @@ class _BreakdownTable extends StatelessWidget {
                     _ResultOption(
                       label: AppConstants.bengaliOptionLabels[optionIndex],
                       text: option,
-                      isCorrect: question.correctOption ==
+                      isCorrect: item?.correctOption ==
                           AppConstants.optionKeys[optionIndex],
                       isSelected: item?.selectedOption ==
                           AppConstants.optionKeys[optionIndex],

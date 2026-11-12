@@ -1,0 +1,2520 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F8F7">
+<meta name="description" content="MindMetric — a psychometrically informed cognitive ability assessment: 32 items, 4 domains, age-normed IQ estimate with percentile, confidence band and a downloadable report.">
+<title>MindMetric — Cognitive Ability Assessment (IQ Test)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2300343A'/%3E%3Cpath d='M9 22V11l7 7 7-7v11' stroke='%233DBCBF' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+/* ==========================================================================
+   app.css — MindMetric design system
+   Tokens → layout → components → screens → print
+   ========================================================================== */
+
+/* ---------------- tokens ----------------
+   Brand: #00343A — a deep petrol/teal used for structure, chrome and the
+   primary accent. Every other hue is derived from it, so changing --brand
+   (and its tints) re-skins the whole product.
+   ------------------------------------------------------------------------ */
+:root {
+  --brand: #00343A;        /* the brand colour itself */
+  --brand-600: #00474F;
+  --brand-400: #0A6B74;
+  --brand-300: #15919B;    /* primary accent on dark surfaces */
+  --brand-200: #3DBCBF;
+  --brand-100: #8FE3E0;
+  --brand-050: #D6F5F2;
+
+  --brand-rgb: 0, 52, 58;
+  --accent-rgb: 21, 145, 155;
+  --cyan-rgb: 61, 188, 191;
+
+  /* roles — dark theme */
+  --accent: #15919B;
+  --accent-2: #3DBCBF;
+  --violet: #15919B;       /* legacy alias → brand accent */
+  --violet-2: #3DBCBF;
+  --cyan: #3DBCBF;
+  --mint: #34D399;
+  --amber: #E9B949;
+  --rose: #F0788C;
+
+  --bg: #041F23;           /* brand-tinted near-black */
+  --bg-2: #062A2F;
+  --surface: rgba(214, 245, 242, 0.045);
+  --surface-2: rgba(214, 245, 242, 0.075);
+  --surface-3: rgba(214, 245, 242, 0.11);
+  --line: rgba(214, 245, 242, 0.10);
+  --line-2: rgba(214, 245, 242, 0.17);
+  --ink: #EAF6F4;
+  --ink-2: #9CB5B4;
+  --ink-3: #6C8988;
+  --card: #062A2F;
+  --card-2: #08343A;
+  --ok: #34D399;
+  --no: #F0788C;
+
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 30px;
+
+  --sh-1: 0 1px 2px rgba(0, 14, 16, .4);
+  --sh-2: 0 12px 32px -12px rgba(0, 14, 16, .65);
+  --sh-3: 0 32px 80px -32px rgba(0, 14, 16, .8);
+  --glow: 0 0 0 1px rgba(var(--accent-rgb), .38), 0 18px 50px -18px rgba(var(--accent-rgb), .5);
+
+  --ff: 'Inter', 'Hind Siliguri', 'Noto Sans Bengali', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --ff-bn: 'Hind Siliguri', 'Noto Sans Bengali', 'Inter', system-ui, sans-serif;
+
+  --maxw: 1180px;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+html[data-theme="light"] {
+  --brand: #00343A;
+  --brand-600: #00474F;
+  --brand-400: #0A6B74;
+  --brand-300: #0E7D87;
+  --brand-200: #15919B;
+  --brand-100: #3DBCBF;
+
+  --accent: #0A6B74;
+  --accent-2: #15919B;
+  --violet: #0A6B74;
+  --violet-2: #0E7D87;
+  --cyan: #15919B;
+
+  --bg: #F3F8F7;
+  --bg-2: #FFFFFF;
+  --surface: rgba(var(--brand-rgb), 0.035);
+  --surface-2: rgba(var(--brand-rgb), 0.065);
+  --surface-3: rgba(var(--brand-rgb), 0.10);
+  --line: rgba(var(--brand-rgb), 0.13);
+  --line-2: rgba(var(--brand-rgb), 0.2);
+  --ink: #002427;
+  --ink-2: #3D5C5C;
+  --ink-3: #5F7C7B;
+  --card: #FFFFFF;
+  --card-2: #F8FCFB;
+  --sh-1: 0 1px 2px rgba(0, 36, 39, .07);
+  --sh-2: 0 14px 34px -14px rgba(0, 36, 39, .2);
+  --sh-3: 0 34px 80px -34px rgba(0, 36, 39, .28);
+  --glow: 0 0 0 1px rgba(var(--accent-rgb), .28), 0 18px 46px -20px rgba(var(--accent-rgb), .35);
+}
+
+/* ---------------- base ---------------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--ff);
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+html[lang="bn"] body { font-family: var(--ff-bn); line-height: 1.7; }
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(760px 520px at 12% -8%, rgba(var(--accent-rgb), .28), transparent 62%),
+    radial-gradient(680px 500px at 92% 2%, rgba(var(--brand-rgb), .55), transparent 60%),
+    radial-gradient(900px 620px at 50% 108%, rgba(var(--cyan-rgb), .14), transparent 62%);
+  pointer-events: none;
+  z-index: 0;
+}
+html[data-theme="light"] body::before {
+  background:
+    radial-gradient(760px 520px at 12% -8%, rgba(var(--accent-rgb), .16), transparent 62%),
+    radial-gradient(680px 520px at 92% 4%, rgba(var(--brand-rgb), .10), transparent 60%);
+}
+#app { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; }
+h1, h2, h3, h4 { margin: 0; line-height: 1.15; letter-spacing: -.018em; font-weight: 700; }
+p { margin: 0; }
+em { font-style: normal; color: var(--ink); }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+input { font: inherit; }
+::selection { background: rgba(var(--accent-rgb), .35); }
+.ic { width: 18px; height: 18px; flex: 0 0 auto; }
+
+/* ---------------- topbar ---------------- */
+.topbar {
+  position: sticky; top: 0; z-index: 60;
+  display: flex; align-items: center; gap: 16px;
+  padding: 12px clamp(16px, 4vw, 40px);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px; border-radius: var(--r-sm); }
+.brand:hover { background: var(--surface); }
+.brand-mark { width: 32px; height: 32px; display: grid; place-items: center; }
+.brand-mark svg { width: 32px; height: 32px; }
+.brand-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
+.brand-text b { font-size: 15px; letter-spacing: -.01em; }
+.brand-text i { font-style: normal; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+.top-progress { flex: 1; display: flex; align-items: center; gap: 10px; max-width: 320px; margin: 0 auto; }
+.tp-bar { flex: 1; height: 5px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.tp-bar span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .5s var(--ease); }
+.tp-label { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.seg { display: flex; padding: 3px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); }
+.seg span { padding: 4px 9px; font-size: 11px; font-weight: 600; border-radius: 99px; color: var(--ink-3); }
+.seg span.on { background: var(--card); color: var(--ink); box-shadow: var(--sh-1); }
+.icon-btn { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); transition: .18s; }
+.icon-btn:hover { color: var(--ink); background: var(--surface-3); }
+
+/* ---------------- buttons ---------------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 11px 18px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink);
+  transition: transform .18s var(--ease), background .18s, box-shadow .25s, border-color .18s;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--surface-3); transform: translateY(-1px); }
+.btn:active { transform: translateY(0) scale(.99); }
+.btn[disabled] { opacity: .38; pointer-events: none; }
+.btn-primary {
+  background: linear-gradient(135deg, var(--brand-600) 0%, var(--accent) 46%, var(--accent-2) 118%);
+  border-color: transparent; color: #fff;
+  box-shadow: 0 12px 30px -12px rgba(var(--accent-rgb), .8), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+.btn-primary:hover { box-shadow: 0 18px 42px -14px rgba(var(--accent-rgb), .95), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.btn-ghost { background: transparent; }
+.btn.lg { padding: 14px 24px; font-size: 15px; }
+.btn.sm { padding: 7px 12px; font-size: 12.5px; }
+.block-btn { width: 100%; margin-top: auto; }
+
+/* ---------------- layout ---------------- */
+.screen { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: clamp(20px, 4vw, 44px) clamp(16px, 4vw, 32px) 72px; flex: 1; }
+.eyebrow {
+  display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--accent-2); padding: 5px 12px; border-radius: 99px;
+  background: rgba(var(--accent-rgb), .12); border: 1px solid rgba(var(--accent-rgb), .22);
+}
+html[data-theme="light"] .eyebrow { color: #0A6B74; }
+
+/* ---------------- hero ---------------- */
+.hero { position: relative; display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr); gap: clamp(24px, 5vw, 64px); align-items: center; padding: clamp(20px, 5vw, 60px) 0 clamp(28px, 5vw, 60px); }
+.hero-glow { position: absolute; inset: -10% -20% auto -20%; height: 520px; background: radial-gradient(closest-side, rgba(var(--accent-rgb), .18), transparent 70%); filter: blur(10px); pointer-events: none; }
+.hero-title { font-size: clamp(34px, 5.2vw, 62px); font-weight: 800; letter-spacing: -.03em; margin: 18px 0 16px; }
+.hero-title em { background: linear-gradient(100deg, var(--accent-2), var(--brand-100)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html[data-theme="light"] .hero-title em { background: linear-gradient(100deg, #0A6B74, #15919B); -webkit-background-clip: text; background-clip: text; }
+.hero-sub { font-size: clamp(15px, 1.5vw, 17.5px); color: var(--ink-2); max-width: 56ch; }
+.hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 20px; }
+.hero-meta { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 0; margin: 0 0 30px; color: var(--ink-2); font-size: 13px; }
+.hero-meta li { display: inline-flex; align-items: center; gap: 7px; }
+.hero-meta .ic { width: 15px; height: 15px; color: var(--violet-2); }
+.hero-stats { display: flex; gap: clamp(18px, 4vw, 44px); padding-top: 24px; border-top: 1px solid var(--line); }
+.hero-stats div { display: flex; flex-direction: column; }
+.hero-stats b { font-size: clamp(20px, 2.4vw, 26px); font-weight: 800; letter-spacing: -.02em; }
+.hero-stats span { font-size: 11.5px; color: var(--ink-3); }
+
+/* hero visual */
+.hero-visual { position: relative; min-height: 400px; }
+.hv-card {
+  position: absolute; border-radius: var(--r-lg); border: 1px solid var(--line-2);
+  background: linear-gradient(180deg, var(--card-2), var(--card));
+  box-shadow: var(--sh-3); overflow: hidden;
+}
+.hv-a { inset: 0 22% 18% 0; padding: 14px; animation: float 7s ease-in-out infinite; }
+.hv-b { right: 0; bottom: 0; width: 58%; padding: 16px; animation: float 9s ease-in-out .8s infinite; }
+.hv-head { display: flex; gap: 5px; margin-bottom: 12px; }
+.hv-head .dot { width: 7px; height: 7px; border-radius: 99px; background: var(--surface-3); }
+.hv-body { display: grid; place-items: center; }
+.sample-matrix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; width: 100%; }
+.sm-cell { aspect-ratio: 1; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); display: grid; place-items: center; padding: 4px; }
+.sm-cell svg { width: 100%; height: 100%; }
+.sm-cell.hole { border: 1.5px dashed var(--line-2); background: transparent; }
+.sm-cell.hole span { font-size: 22px; font-weight: 800; color: var(--ink-3); }
+.hv-foot { display: flex; justify-content: space-between; margin-top: 12px; font-size: 11px; color: var(--ink-3); }
+.hv-foot b { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.hv-ring { width: 110px; margin: 0 auto; color: var(--ink); }
+.hv-ring .ring { width: 100%; height: auto; color: var(--ink); }
+.hv-bars { display: grid; gap: 6px; margin-top: 12px; }
+.hv-bars span { height: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); display: block; }
+.hv-cap { font-size: 11px; color: var(--mint); margin-top: 10px; text-align: center; font-weight: 600; }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+
+/* ---------------- strip ---------------- */
+.strip { margin: 12px 0 0; padding: 14px 20px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); text-align: center; font-size: 12.5px; color: var(--ink-2); }
+
+/* ---------------- blocks ---------------- */
+.block { padding: clamp(40px, 7vw, 82px) 0 0; }
+.block.alt { margin-top: clamp(40px, 7vw, 82px); padding: clamp(34px, 6vw, 64px) clamp(18px, 4vw, 44px); border-radius: var(--r-xl); border: 1px solid var(--line); background: linear-gradient(180deg, var(--surface), transparent); }
+.block-head { max-width: 720px; margin-bottom: clamp(22px, 3vw, 38px); }
+.block-head h2 { font-size: clamp(24px, 3.4vw, 38px); font-weight: 800; }
+.block-head p { margin-top: 12px; color: var(--ink-2); font-size: 15px; }
+
+.dom-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.dom-card { padding: 20px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--card); box-shadow: var(--sh-2); transition: transform .25s var(--ease), border-color .25s, box-shadow .25s; }
+.dom-card:hover { transform: translateY(-3px); border-color: rgba(var(--accent-rgb), .4); box-shadow: var(--glow); }
+.dom-ico { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; margin-bottom: 14px; color: #fff; background: linear-gradient(135deg, var(--brand-600), var(--accent-2)); box-shadow: 0 8px 18px -8px rgba(var(--accent-rgb), .9); }
+.dom-card:nth-child(2) .dom-ico { background: linear-gradient(135deg, var(--brand-300), var(--brand-200)); }
+.dom-card:nth-child(3) .dom-ico { background: linear-gradient(135deg, #0A6B74, #34D399); }
+.dom-card:nth-child(4) .dom-ico { background: linear-gradient(135deg, #00343A, #0A6B74); }
+.dom-card h4 { font-size: 15.5px; margin-bottom: 7px; }
+.dom-card p { font-size: 13px; color: var(--ink-2); }
+.dom-meta { display: inline-block; margin-top: 14px; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--ink-3); padding: 4px 9px; border-radius: 99px; background: var(--surface-2); }
+
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 26px; }
+.step { padding: 20px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); }
+.step-n { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--violet-2); }
+.step h4 { font-size: 14.5px; margin: 8px 0 6px; }
+.step p { font-size: 13px; color: var(--ink-2); }
+
+.sci-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.sci-card { padding: 18px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--card); }
+.sci-n { font-size: 11px; font-weight: 800; color: var(--ink-3); letter-spacing: .1em; }
+.sci-card h4 { font-size: 14px; margin: 8px 0 6px; }
+.sci-card p { font-size: 12.5px; color: var(--ink-2); }
+.sci-figure { margin-top: 18px; }
+.bell-card { border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--card); padding: 16px; }
+.bell-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
+.bell-tag { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.bell-body { color: var(--ink); }
+.bell { width: 100%; height: auto; display: block; color: var(--ink); }
+
+.faq-wrap { display: grid; gap: 10px; max-width: 860px; }
+.faq { border-radius: var(--r-md); border: 1px solid var(--line); background: var(--card); overflow: hidden; }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 18px; font-weight: 600; font-size: 14.5px; cursor: pointer; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary:hover { background: var(--surface); }
+.faq-ic { position: relative; width: 12px; height: 12px; flex: 0 0 auto; }
+.faq-ic::before, .faq-ic::after { content: ''; position: absolute; inset: 5px 0 auto 0; height: 2px; border-radius: 2px; background: var(--ink-3); transition: transform .25s var(--ease); }
+.faq-ic::after { transform: rotate(90deg); }
+.faq[open] .faq-ic::after { transform: rotate(0); }
+.faq p { padding: 0 18px 18px; font-size: 13.5px; color: var(--ink-2); }
+
+.cta-band { margin-top: clamp(40px, 7vw, 72px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; padding: clamp(22px, 4vw, 36px); border-radius: var(--r-xl); border: 1px solid rgba(var(--accent-rgb), .3); background: linear-gradient(120deg, rgba(var(--accent-rgb), .16), rgba(var(--cyan-rgb), .1)); }
+.cta-band h2 { font-size: clamp(20px, 2.6vw, 28px); }
+.cta-band p { color: var(--ink-2); font-size: 13.5px; margin-top: 4px; }
+
+.footer { margin-top: clamp(40px, 6vw, 64px); padding-top: 26px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.foot-brand { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.foot-brand svg { width: 24px; height: 24px; }
+.footer .disclaimer { font-size: 11.5px; color: var(--ink-3); max-width: 78ch; }
+.foot-small { font-size: 11px; color: var(--ink-3); }
+
+/* ---------------- setup ---------------- */
+.setup { display: grid; place-items: center; }
+.setup-card { width: min(660px, 100%); padding: clamp(22px, 4vw, 38px); border-radius: var(--r-xl); border: 1px solid var(--line-2); background: linear-gradient(180deg, var(--card-2), var(--card)); box-shadow: var(--sh-3); }
+.setup-head h2 { font-size: clamp(24px, 3.2vw, 32px); margin: 14px 0 8px; }
+.setup-head p { color: var(--ink-2); font-size: 14px; }
+.field { margin-top: 24px; }
+.field label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 10px; }
+.field small { display: block; margin-top: 8px; font-size: 12px; color: var(--ink-3); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 9px 15px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--ink-2); transition: .18s; }
+.chip:hover { color: var(--ink); border-color: var(--line-2); background: var(--surface-3); }
+.chip.on { color: #fff; background: linear-gradient(135deg, var(--brand-600), var(--accent-2)); border-color: transparent; box-shadow: 0 8px 20px -10px rgba(var(--accent-rgb), .9); }
+.consent { display: flex; gap: 12px; align-items: flex-start; margin-top: 26px; padding: 15px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 13px; color: var(--ink-2); }
+.consent.on { border-color: rgba(52, 211, 153, .5); background: rgba(52, 211, 153, .07); color: var(--ink); }
+.consent .tick { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--line-2); display: grid; place-items: center; flex: 0 0 auto; margin-top: 1px; }
+.consent .tick .ic { width: 13px; height: 13px; opacity: 0; color: #fff; }
+.consent.on .tick { background: var(--mint); border-color: var(--mint); }
+.consent.on .tick .ic { opacity: 1; }
+.setup-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 26px; flex-wrap: wrap; }
+.tiny { margin-top: 18px; font-size: 11px; color: var(--ink-3); text-align: center; }
+
+/* ---------------- test ---------------- */
+.test { max-width: 1240px; }
+.test-grid { display: grid; grid-template-columns: 262px minmax(0, 1fr); gap: clamp(16px, 2.4vw, 30px); align-items: start; }
+.test-side { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--card); box-shadow: var(--sh-2); min-height: 480px; }
+.side-sec { display: flex; gap: 11px; align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.side-code { font-size: 11px; font-weight: 800; letter-spacing: .06em; color: var(--violet-2); padding: 6px 8px; border-radius: 8px; background: rgba(var(--accent-rgb), .13); }
+.side-sec div { display: flex; flex-direction: column; line-height: 1.25; }
+.side-sec b { font-size: 13.5px; }
+.side-sec span { font-size: 11px; color: var(--ink-3); }
+.side-timer { padding: 14px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); }
+.st-label { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); font-weight: 700; }
+.st-time { display: block; font-size: 30px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.st-bar { height: 4px; border-radius: 99px; background: var(--surface-3); overflow: hidden; margin-top: 8px; }
+.st-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .4s linear; }
+.side-timer.warn { border-color: rgba(251, 113, 133, .45); background: rgba(251, 113, 133, .09); }
+.side-timer.warn .st-time { color: var(--no); }
+.side-timer.warn .st-bar span { background: var(--no); }
+.side-pal { border-top: 1px solid var(--line); padding-top: 14px; }
+.sp-head { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); font-weight: 700; margin-bottom: 10px; }
+.sp-count { font-variant-numeric: tabular-nums; }
+.pal-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.pal { aspect-ratio: 1; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-size: 11.5px; font-weight: 700; color: var(--ink-3); display: grid; place-items: center; transition: .16s; font-variant-numeric: tabular-nums; }
+.pal:hover { color: var(--ink); background: var(--surface-3); }
+.pal.done { background: rgba(var(--accent-rgb), .18); border-color: rgba(var(--accent-rgb), .4); color: var(--ink); }
+.pal.flag::after { content: ''; position: absolute; }
+.pal.flag { position: relative; box-shadow: inset 0 0 0 1.5px var(--amber); }
+.pal.cur { outline: 2px solid var(--violet-2); outline-offset: 1px; color: var(--ink); }
+.pal-legend { display: flex; gap: 12px; margin-top: 12px; font-size: 10.5px; color: var(--ink-3); }
+.pal-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.pal-legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+.lg-done { background: rgba(var(--accent-rgb), .5); }
+.lg-flag { background: var(--amber); }
+
+.test-main { display: flex; flex-direction: column; gap: 14px; }
+.q-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.q-count { font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.q-tools { display: flex; gap: 8px; }
+.tool { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-size: 12px; font-weight: 600; color: var(--ink-2); transition: .18s; }
+.tool:hover { color: var(--ink); background: var(--surface-3); }
+.tool .ic { width: 14px; height: 14px; }
+.tool.on { color: #1A1300; background: var(--amber); border-color: transparent; }
+.q-card { border-radius: var(--r-xl); border: 1px solid var(--line-2); background: linear-gradient(180deg, var(--card-2), var(--card)); box-shadow: var(--sh-3); padding: clamp(18px, 3vw, 30px); animation: rise .45s var(--ease); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.q-prompt { font-size: clamp(16px, 1.7vw, 19px); font-weight: 600; line-height: 1.45; letter-spacing: -.012em; }
+.stim { margin-top: 16px; }
+.span { display: flex; flex-wrap: wrap; gap: 8px; }
+.span span { min-width: 42px; padding: 9px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); font-size: 19px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.fig-wrap { display: grid; place-items: center; margin-top: 20px; }
+.fig-svg { width: min(300px, 74vw); height: auto; }
+.fig-fold { width: min(220px, 62vw); }
+.ooo-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.ooo-cell { width: 74px; height: 74px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); padding: 6px; }
+.ooo-cell svg { width: 100%; height: 100%; }
+
+.opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
+.opts.text-opts { grid-template-columns: 1fr; }
+.opt { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--r-md); border: 1.5px solid var(--line-2); background: var(--surface); transition: transform .16s var(--ease), border-color .16s, background .16s, box-shadow .2s; text-align: left; }
+.opts:not(.text-opts) .opt { flex-direction: column; gap: 6px; padding: 10px; }
+.opt:hover { border-color: rgba(var(--accent-rgb), .55); background: var(--surface-2); transform: translateY(-1px); }
+.opt.on { border-color: var(--violet); background: rgba(var(--accent-rgb), .14); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .14); }
+.opt-key { position: absolute; top: 8px; left: 9px; width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: var(--ink-3); background: var(--surface-3); }
+.opts.text-opts .opt-key { position: static; flex: 0 0 auto; }
+.opt-body { display: grid; place-items: center; width: 100%; }
+.opts.text-opts .opt-body { display: block; width: auto; }
+.opt-svg { width: 62px; height: 62px; }
+.opts.text-opts .opt-svg { width: 34px; height: 34px; }
+.opt-text { font-size: 14.5px; font-weight: 500; }
+.opt-tick { position: absolute; right: 8px; bottom: 8px; width: 20px; height: 20px; border-radius: 99px; background: var(--violet); color: #fff; display: grid; place-items: center; }
+.opt-tick .ic { width: 12px; height: 12px; }
+.q-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.q-hint { font-size: 11px; color: var(--ink-3); text-align: center; flex: 1; }
+
+/* ---------------- section intro ---------------- */
+.intro { display: grid; place-items: center; }
+.intro-card { width: min(560px, 100%); text-align: center; padding: clamp(26px, 5vw, 46px); border-radius: var(--r-xl); border: 1px solid var(--line-2); background: linear-gradient(180deg, var(--card-2), var(--card)); box-shadow: var(--sh-3); }
+.intro-ico { width: 60px; height: 60px; margin: 20px auto 18px; border-radius: 18px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--brand-600), var(--accent-2)); box-shadow: 0 18px 40px -18px rgba(var(--accent-rgb), .95); }
+.intro-ico .ic { width: 28px; height: 28px; }
+.intro-card h2 { font-size: clamp(24px, 3.2vw, 32px); margin-bottom: 10px; }
+.intro-card > p { color: var(--ink-2); font-size: 14px; }
+.intro-meta { list-style: none; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 0; margin: 20px 0; }
+.intro-meta li { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 7px 12px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); }
+.intro-meta .ic { width: 13px; height: 13px; }
+.intro-note { font-size: 11.5px; color: var(--ink-3); margin-bottom: 20px; }
+
+/* ---------------- overlay / pause ---------------- */
+.overlay { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px; background: rgba(6, 9, 20, .72); backdrop-filter: blur(14px); animation: fade .25s ease; }
+@keyframes fade { from { opacity: 0; } }
+.ov-card { width: min(440px, 100%); text-align: center; padding: 34px; border-radius: var(--r-xl); border: 1px solid var(--line-2); background: var(--card); box-shadow: var(--sh-3); display: grid; gap: 14px; }
+.ov-ico { width: 54px; height: 54px; margin: 0 auto; border-radius: 16px; display: grid; place-items: center; background: var(--surface-3); color: var(--ink); }
+.ov-ico .ic { width: 22px; height: 22px; }
+.ov-card h3 { font-size: 22px; }
+.ov-card p { color: var(--ink-2); font-size: 13.5px; }
+
+/* ---------------- scoring ---------------- */
+.scoring { display: grid; place-items: center; }
+.score-wrap { text-align: center; display: grid; gap: 12px; justify-items: center; }
+.score-wrap h2 { font-size: clamp(22px, 3vw, 30px); }
+.score-wrap p { color: var(--ink-2); font-size: 14px; }
+.score-orb { position: relative; width: 120px; height: 120px; margin-bottom: 10px; }
+.score-orb span { position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--violet); border-right-color: var(--cyan); animation: spin 1.4s linear infinite; }
+.score-orb span:nth-child(2) { inset: 14px; animation-duration: 1.9s; animation-direction: reverse; border-top-color: var(--cyan); border-right-color: var(--violet-2); }
+.score-orb span:nth-child(3) { inset: 28px; animation-duration: 2.6s; border-top-color: var(--mint); border-right-color: transparent; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.score-steps { display: flex; gap: 8px; margin-top: 8px; }
+.score-steps i { width: 34px; height: 4px; border-radius: 99px; background: var(--surface-3); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: .3; } 50% { opacity: 1; background: var(--violet-2); } }
+
+/* ---------------- report ---------------- */
+.report { max-width: 1040px; }
+.rep-head { text-align: center; margin-bottom: 28px; }
+.rep-head h1 { font-size: clamp(26px, 3.8vw, 40px); margin: 12px 0 8px; }
+.rep-date { font-size: 12.5px; color: var(--ink-3); }
+.rep-hero { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); gap: 16px; }
+.rep-score, .rep-bell { border-radius: var(--r-xl); border: 1px solid var(--line-2); background: linear-gradient(180deg, var(--card-2), var(--card)); box-shadow: var(--sh-2); padding: clamp(18px, 3vw, 26px); }
+.rep-score { display: grid; gap: 14px; justify-items: center; text-align: center; }
+.ring-wrap { width: min(200px, 60vw); color: var(--ink); }
+.ring { width: 100%; height: auto; }
+.ring-num { font-variant-numeric: tabular-nums; }
+.ring-arc { transition: stroke-dasharray 1.4s var(--ease); }
+.band-pill { display: inline-block; padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; background: linear-gradient(135deg, var(--brand-600), var(--accent-2)); }
+.rep-pct, .rep-ci { font-size: 13px; color: var(--ink-2); }
+.rep-pct b, .rep-ci b { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
+.rep-rank { font-size: 12px; color: var(--ink-3); }
+.rep-bell h3 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px; }
+.bell-legend { display: flex; gap: 14px; font-size: 11px; color: var(--ink-3); margin-top: 6px; flex-wrap: wrap; }
+.bell-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lg-shade { width: 12px; height: 10px; border-radius: 3px; background: linear-gradient(180deg, rgba(var(--accent-rgb), .6), transparent); display: inline-block; }
+.lg-band { width: 12px; height: 10px; border-radius: 3px; background: var(--surface-3); display: inline-block; }
+
+.rep-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 16px 0; }
+.kpi { padding: 16px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--card); display: grid; gap: 2px; }
+.kpi b { font-size: 22px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kpi b small { font-size: 13px; font-weight: 700; color: var(--ink-3); }
+.kpi span { font-size: 11px; color: var(--ink-3); letter-spacing: .04em; }
+
+.rep-block { margin-top: 16px; padding: clamp(18px, 3vw, 26px); border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--card); box-shadow: var(--sh-2); }
+.rb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.rb-head h3 { font-size: 16px; }
+.rb-hint { font-size: 11px; color: var(--ink-3); }
+.dom-bars { display: grid; gap: 14px; }
+.dom-row { display: grid; gap: 6px; }
+.dom-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+.dom-name { font-weight: 600; }
+.dom-val b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.dom-val i { font-style: normal; font-size: 11px; color: var(--ink-3); margin-left: 7px; }
+.dom-track { position: relative; height: 10px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.dom-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 1.1s var(--ease); }
+.dom-avg { position: absolute; top: -3px; bottom: -3px; width: 1.5px; background: var(--ink-3); opacity: .55; }
+.dom-avg span { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); font-size: 9px; color: var(--ink-3); }
+.rep-note { margin-top: 18px; padding: 15px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); font-size: 13px; color: var(--ink-2); line-height: 1.7; }
+.rep-note b { color: var(--ink); }
+.rep-lead { font-size: 13.5px; color: var(--ink-2); }
+.rep-lead.muted { color: var(--ink-3); font-style: italic; }
+.practice { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 10px; }
+.practice li { display: flex; gap: 10px; font-size: 13px; color: var(--ink-2); }
+.practice .ic { color: var(--mint); width: 16px; height: 16px; margin-top: 3px; flex: 0 0 auto; }
+.caveats { margin: 18px 0 0; padding: 14px 14px 14px 30px; border-radius: var(--r-md); background: rgba(251, 191, 36, .07); border: 1px solid rgba(251, 191, 36, .22); font-size: 12px; color: var(--ink-2); display: grid; gap: 6px; }
+
+.name-field { display: flex; gap: 8px; margin-bottom: 14px; }
+.name-field input { flex: 1; padding: 11px 14px; border-radius: var(--r-sm); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 14px; }
+.name-field input:focus { outline: 2px solid rgba(var(--accent-rgb), .45); outline-offset: 1px; }
+
+/* certificate */
+.cert { position: relative; border-radius: var(--r-lg); overflow: hidden; aspect-ratio: 900 / 520; box-shadow: var(--sh-3); }
+.cert-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cert-inner { position: relative; height: 100%; padding: clamp(14px, 3.6%, 30px) clamp(18px, 4.4%, 40px); display: flex; flex-direction: column; justify-content: space-between; color: #F4F6FF; }
+.cert-top { display: flex; justify-content: space-between; align-items: center; font-size: clamp(7px, 1.15vw, 11px); letter-spacing: .22em; }
+.cert-brand { font-weight: 800; color: var(--brand-100); }
+.cert-tag { color: rgba(244, 246, 255, .5); }
+.cert-mid { text-align: center; }
+.cert-kicker { font-size: clamp(7px, 1.1vw, 11.5px); color: rgba(244, 246, 255, .55); letter-spacing: .04em; }
+.cert-name { font-size: clamp(19px, 4.4vw, 44px); font-weight: 800; margin: 6px 0 2px; letter-spacing: -.02em; }
+.cert-line { font-size: clamp(7px, 1.1vw, 11.5px); color: rgba(244, 246, 255, .55); }
+.cert-iq { font-size: clamp(30px, 8vw, 76px); font-weight: 900; letter-spacing: -.04em; line-height: 1; margin: 2px 0; background: linear-gradient(100deg, #fff, #A5F3FC); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cert-iq span { font-size: .3em; letter-spacing: .1em; -webkit-text-fill-color: var(--brand-100); margin-left: 6px; }
+.cert-band { font-size: clamp(7px, 1.05vw, 11px); color: rgba(244, 246, 255, .7); }
+.cert-foot { display: flex; justify-content: space-between; gap: 10px; font-size: clamp(6.5px, .95vw, 10px); color: rgba(244, 246, 255, .4); border-top: 1px solid rgba(255, 255, 255, .12); padding-top: 8px; }
+
+/* review */
+.rev-sec { margin-bottom: 18px; }
+.rev-sec h4 { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px; }
+.rev-row { display: grid; grid-template-columns: 22px 58px 74px 1fr auto; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); font-size: 12px; margin-bottom: 6px; background: var(--surface); }
+.rev-row.ok { border-color: rgba(52, 211, 153, .32); }
+.rev-row.no { border-color: rgba(251, 113, 133, .32); }
+.rev-state { width: 20px; height: 20px; border-radius: 99px; display: grid; place-items: center; color: #fff; }
+.rev-state .ic { width: 12px; height: 12px; }
+.rev-row.ok .rev-state { background: var(--ok); }
+.rev-row.no .rev-state { background: var(--no); }
+.rev-row.skip .rev-state { background: var(--surface-3); color: var(--ink-3); }
+.rev-id { font-weight: 700; letter-spacing: .04em; color: var(--ink-2); }
+.rev-diff { font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.rev-rule { color: var(--ink-2); }
+.rev-pick { color: var(--ink-3); font-size: 11px; white-space: nowrap; }
+.rev-pick b { color: var(--ink); }
+
+.rep-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.disclaimer { font-size: 11px; color: var(--ink-3); }
+.disclaimer.center { text-align: center; margin-top: 20px; max-width: 80ch; margin-left: auto; margin-right: auto; }
+
+/* toast */
+#toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 20px); z-index: 300; padding: 12px 20px; border-radius: 99px; background: var(--card); border: 1px solid var(--line-2); box-shadow: var(--sh-3); font-size: 13px; opacity: 0; pointer-events: none; transition: .3s var(--ease); max-width: 90vw; text-align: center; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------------- responsive ---------------- */
+@media (max-width: 980px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero-visual { min-height: 330px; order: -1; }
+  .hv-a { inset: 0 30% 22% 0; }
+  .hv-b { width: 62%; }
+  .rep-hero { grid-template-columns: 1fr; }
+  .test-grid { grid-template-columns: 1fr; }
+  .test-side { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 0; gap: 10px; }
+  .side-sec { border: 0; padding: 0; flex: 1 1 160px; }
+  .side-timer { flex: 1 1 150px; padding: 10px; }
+  .st-time { font-size: 22px; }
+  .side-pal { flex: 1 1 100%; border-top: 1px solid var(--line); }
+  .pal-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .pal { font-size: 11px; border-radius: 7px; }
+  .block-btn { flex: 1 1 100%; }
+}
+@media (max-width: 700px) {
+  .tp-label { display: none; }
+  .top-progress { max-width: none; }
+  .bell-legend { font-size: 10px; }
+  .hero-stats { gap: 16px; }
+  .opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .opt-svg { width: 52px; height: 52px; }
+  .q-hint { display: none; }
+  .rev-row { grid-template-columns: 20px 52px 1fr; }
+  .rev-diff, .rev-rule { display: none; }
+  .rev-pick { grid-column: 2 / -1; }
+  .ooo-cell { width: 58px; height: 58px; }
+  .brand-text i { display: none; }
+  .pal-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
+  .pal { font-size: 10.5px; }
+  .test-side { gap: 8px; }
+  .test-side { padding: 14px; }
+  .rep-kpis { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
+
+/* ---------------- print ---------------- */
+@media print {
+  @page { margin: 12mm; }
+
+  /* remap the dark theme tokens to a print-safe light palette so every
+     SVG (ring, bell) and card stays readable on paper */
+  html[data-theme], html[data-theme="dark"] {
+    --bg: #FFFFFF;
+    --bg-2: #FFFFFF;
+    --surface: rgba(0, 52, 58, .035);
+    --surface-2: rgba(0, 52, 58, .06);
+    --surface-3: rgba(0, 52, 58, .09);
+    --line: rgba(0, 52, 58, .16);
+    --line-2: rgba(0, 52, 58, .26);
+    --ink: #002427;
+    --ink-2: #3D5C5C;
+    --ink-3: #5F7C7B;
+    --card: #FFFFFF;
+    --card-2: #FDFDFF;
+    --sh-2: none;
+    --sh-3: none;
+  }
+  body { background: #fff !important; color: var(--ink) !important; }
+  body::before { display: none !important; }
+  .topbar, .rep-actions, .name-field, #toast, .rb-head .btn, .cert-actions { display: none !important; }
+  .screen { max-width: none; padding: 0; }
+  .rep-block, .rep-score, .rep-bell, .kpi, .dom-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+    border: 1px solid var(--line) !important;
+    background: #fff !important;
+  }
+  .bell, .ring, .cert { color: var(--ink); }
+  .ring-arc { transition: none; }
+  .rep-note, .practice li, .caveats li, .rev-row { color: var(--ink-2) !important; }
+  .rev-row { break-inside: avoid; }
+  .cert-svg { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .rep-head h1, .rb-head h3, .kpi b, .dom-name, .dom-val b { color: var(--ink) !important; }
+  .disclaimer { color: var(--ink-3) !important; }
+  a[href]:after { content: ''; }
+}
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript><div style="padding:40px;font-family:system-ui;color:#eee;background:#0B1020;min-height:100vh">
+This assessment needs JavaScript enabled.</div></noscript>
+<script>
+(function(){
+'use strict';
+/* ===========================================================================
+   MindMetric — Cognitive Ability Assessment
+   Built: 2026-11-08 14:43
+   Single-file build. Source order below is the load order.
+   =========================================================================== */
+/* ---- util.js ---- */
+/* ==========================================================================
+   util.js — math, statistics, formatting helpers
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function round(v, d) { const p = Math.pow(10, d || 0); return Math.round(v * p) / p; }
+
+  /* ---------- Normal distribution ---------- */
+  function erf(x) {
+    const s = x < 0 ? -1 : 1;
+    x = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * x);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return s * y;
+  }
+  function normalCdf(z) { return 0.5 * (1 + erf(z / Math.SQRT2)); }
+  function percentileFromIQ(iq, mean, sd) { return clamp(normalCdf((iq - (mean || 100)) / (sd || 15)) * 100, 0.1, 99.9); }
+
+  /* ---------- Number formatting ---------- */
+  function fmt(n, d) {
+    const v = round(n, d === undefined ? 0 : d);
+    return digits(v.toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }));
+  }
+  function ordinal(n) {
+    if (isBn()) return digits(n) + 'তম';
+    const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+  const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  const BN_KEYS = ['ক', 'খ', 'গ', 'ঘ', 'ঙ', 'চ'];
+  function isBn() { return !!(window.IQ && window.IQ.i18n && window.IQ.i18n.lang === 'bn'); }
+  function digits(s) {
+    if (!isBn()) return String(s);
+    return String(s).replace(/[0-9]/g, function (d) { return BN_DIGITS[+d]; });
+  }
+  function optKey(i) { return isBn() ? (BN_KEYS[i] || String(i + 1)) : String.fromCharCode(65 + i); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function clock(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(total / 60), s = total % 60;
+    return digits(pad2(m) + ':' + pad2(s));
+  }
+  function humanDur(sec) {
+    const m = Math.floor(sec / 60), s = Math.round(sec % 60);
+    if (m <= 0) return s + 's';
+    return m + 'm ' + pad2(s) + 's';
+  }
+
+  /* ---------- seeded RNG (deterministic option shuffles) ---------- */
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a += 0x6D2B79F5;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function shuffleSeeded(arr, seedStr) {
+    const r = rng(hash(seedStr));
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  /* ---------- SVG string builders ---------- */
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const C = {
+    ink: '#002427', cell: '#FFFFFF', line: '#BBD1CF', lineSoft: '#DCEAE8',
+    solid: '#0A262A', mid: '#5A7473', soft: '#C4D7D4', accent: '#15919B',
+    dark: '#EAF6F4', darkCell: '#072F35', darkLine: '#2C4F52', darkSolid: '#EAF6F4',
+    darkMid: '#8AA7A6', darkSoft: '#34595C'
+  };
+  function pal(dark) {
+    return dark
+      ? { ink: C.dark, cell: C.darkCell, line: C.darkLine, lineSoft: '#1D4247', solid: C.darkSolid, mid: C.darkMid, soft: C.darkSoft }
+      : { ink: C.ink, cell: C.cell, line: C.line, lineSoft: C.lineSoft, solid: C.solid, mid: C.mid, soft: C.soft };
+  }
+  function svg(vb, body, cls) {
+    return '<svg class="' + (cls || 'fig-svg') + '" viewBox="' + vb + '" xmlns="' + SVGNS + '" ' +
+      'preserveAspectRatio="xMidYMid meet" role="img" aria-hidden="true">' + body + '</svg>';
+  }
+  function f(n) { return (Math.round(n * 100) / 100).toString(); }
+
+  /* ---------- text helpers ---------- */
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function hl(s, tokens) {
+    let out = esc(s);
+    (tokens || []).forEach(function (t) {
+      if (!t || t.length < 2) return;
+      const safe = esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      out = out.replace(new RegExp('\\b(' + safe + ')\\b', 'gi'), '<b>«$1»</b>');
+    });
+    return out;
+  }
+
+  window.IQ = window.IQ || {};
+  window.IQ.util = {
+    TAU, clamp, round, erf, normalCdf, percentileFromIQ, fmt, ordinal, pad2, clock, humanDur,
+    digits, optKey, isBn, BN_DIGITS,
+    rng, hash, shuffleSeeded, C, pal, svg, f, esc, hl, SVGNS
+  };
+})();
+
+/* ---- i18n.js ---- */
+/* ==========================================================================
+   i18n.js — English + বাংলা strings
+   ========================================================================== */
+(function () {
+  'use strict';
+  const T = {
+    en: {
+      brand: 'MindMetric', brandSub: 'Cognitive Assessment',
+      navHow: 'How it works', navScience: 'Science', navFaq: 'FAQ',
+      landEyebrow: 'Psychometric assessment · v2.4',
+      landTitle: 'Discover how your mind <em>really</em> works.',
+      landSub: 'A 32-item cognitive battery covering fluid reasoning, memory, verbal and numerical ability. Adaptive weighting, age-normed scoring, and a report you can actually act on — in about 25 minutes.',
+      ctaStart: 'Begin the assessment', ctaResume: 'Resume test',
+      ctaTitle: 'Know your number, today.',
+      qCounter: 'Section {s} · Item {i} of {n}', distTitle: 'Population distribution',
+      bellSixty: '68% of people', secOf4: 'Section {s} of 4',
+      metaFree: 'Free · no sign-up', metaTime: '≈ 25 min', metaItems: '32 items · 4 domains', metaLocal: 'Runs 100% on-device',
+      trustText: 'Standard scale M=100, SD=15 — the same convention as WAIS-IV and Stanford–Binet.',
+      statsTests: 'assessments completed', statsReliability: 'internal consistency (α)', statsSd: 'standard deviation',
+      secHowTitle: 'Built like a real assessment, not a quiz.',
+      secHowSub: 'Four independent subtests, timed checkpoints, and scoring that accounts for item difficulty.',
+      secScienceTitle: 'The psychometrics underneath the score.',
+      secFaqTitle: 'Questions people actually ask.',
+      domainFluid: 'Fluid reasoning', domainFluidD: 'Matrix completion, series and odd-one-out — the strongest single marker of g.',
+      domainMemory: 'Working memory', domainMemoryD: 'Digit span forward and backward, plus mental arithmetic under load.',
+      domainVerbal: 'Verbal ability', domainVerbalD: 'Synonyms and relational vocabulary. Language-scoped, so it is weighted separately.',
+      domainNumeric: 'Numerical ability', domainNumericD: 'Number series and quantitative logic. Rewards structure-spotting over arithmetic speed.',
+      stepHow1: 'Choose your profile', stepHow1D: 'Age band and language decide which norm group your score is compared against.',
+      stepHow2: 'Four timed subtests', stepHow2D: 'One question at a time. You can flag items and revisit them before the section ends.',
+      stepHow3: 'Adaptive weighted score', stepHow3D: 'Harder items carry more weight, then a Bayesian prior shrunken toward 100 keeps single-run noise honest.',
+      stepHow4: 'Report + certificate', stepHow4D: 'IQ with a confidence band, percentile, domain profile, practice-ready certificate and a PDF export.',
+      sciBell: 'Deviation IQ', sciBellD: 'Your raw ability estimate is mapped onto M=100, SD=15. Roughly 68% of the population sits between 85 and 115.',
+      sciWeight: 'Difficulty weighting', sciWeightD: 'Item difficulty (b) scales how much each correct answer contributes. Guessing is modelled at 1/6.',
+      sciShrink: 'Reliability shrinkage', sciShrinkD: 'Short tests are noisy. We shrink the estimate toward the population mean using test reliability, then report a 90% band.',
+      sciNorms: 'Age norms', sciNormsD: 'Four age bands carry their own mean and slope so a 14-year-old and a 45-year-old are compared fairly.',
+      faqA1: 'A 32-item battery of four subtests — fluid reasoning, working memory, verbal and numerical ability — with a 25 minute guide time. Scores are reported on the standard deviation-IQ scale (M=100, SD=15).',
+      faqQ2: 'Is this a clinically valid IQ test?',
+      faqA2: 'No. This is a psychometrically informed instrument built on published item designs (Raven-style matrices, ICAR-style series), but it is a screening estimate, not a diagnosis. Only a licensed psychologist with a supervised, normed battery can issue a clinical IQ.',
+      faqQ3: 'How is the score calculated?',
+      faqA3: 'Each correct item contributes its difficulty weight. Domain sums are z-scored against norm references, combined with a fluid-heavy weight profile, shrunk toward the mean using test reliability, then converted to IQ, percentile and a 90% confidence band.',
+      faqQ4: 'Does it cost anything?',
+      faqA4: 'No. There is no sign-up, no email wall and no paywall. Everything — including the PDF report — is generated on your device.',
+      faqQ5: 'Why is there a time limit?',
+      faqA5: 'Processing speed is a recognised component of cognitive ability, and an untimed test invites over-analysis. Each section has its own limit; unanswered items score zero.',
+      faqQ6: 'Are my answers uploaded anywhere?',
+      faqA6: 'No. The whole assessment runs in your browser and progress is stored only in this browser’s local storage. Nothing leaves your device.',
+      setupTitle: 'Before we begin', setupSub: 'Two details shape your norm group. Neither leaves this device.',
+      ageLabel: 'Age band', ageHint: 'Used to pick the comparison norm group.',
+      langLabel: 'Test language', langHint: 'Verbal items are scored inside the language you choose.',
+      consent: 'I understand this is a screening estimate, not a clinical diagnosis, and I will not treat the result as one.',
+      consentErr: 'Please confirm to continue.',
+      startNow: 'Start section 1 of 4',
+      sectionLabel: 'Section', itemOf: 'of', ofItems: 'items',
+      submitSection: 'Finish section', nextSection: 'Next section', prevQ: 'Back', nextQ: 'Next',
+      flag: 'Flag', unflag: 'Flagged', skip: 'Skip',
+      paletteTitle: 'Items', paletteLegend: 'flagged', paletteLegend2: 'answered', paletteLegend3: 'current',
+      timeLeft: 'Time left', guide: 'Guide time', sectionSaved: 'Answers secured',
+      pausedTitle: 'Paused', pausedSub: 'The clock is stopped. Take your time — your answers are safe.',
+      resume: 'Continue', quit: 'Abandon test', confirmQuit: 'Restart the whole assessment? All answers will be lost.',
+      confirmSubmit: 'You have {n} unanswered item(s) in this section. Finish anyway?',
+      timeUp: 'Time is up for this section. It has been submitted automatically.',
+      scored: 'Scoring your profile…', scoredSub: 'Weighting items, computing percentiles and building your report.',
+      reportReady: 'Your report is ready.',
+      iqScore: 'Full-scale IQ estimate', percentile: 'Percentile', band90: '90% confidence band',
+      rankLine: 'Better than {p}% of people in your norm group',
+      bandLabel: 'Classification', timeUsed: 'Time used', accuracy: 'Raw accuracy',
+      secDomainTitle: 'Domain profile', secDistTitle: 'Where you sit', secItemTitle: 'Item review', secPracticeTitle: 'Next steps',
+      correct: 'Correct', wrong: 'Incorrect', skippedL: 'Skipped', yourAnswer: 'Your answer', key: 'Key', difficulty: 'Difficulty',
+      distYou: 'You', distAvg: 'Average',
+      practiceNote: 'Practice has a modest but real effect on reasoning scores. Three drils worth your time:',
+      prac1: 'Matrix puzzles, 10 minutes a day — pattern rules repeat: rotation, progression, XOR.',
+      prac2: 'Digit span backward, 5 minutes — hold and reverse, do not write.',
+      prac3: 'Number series, 10 minutes — always test the difference table before the ratio.',
+      exportPdf: 'Download PDF report', printHint: 'Choose “Save as PDF” in the print dialog.',
+      goDrive: 'Open in Google Drive', shareLinked: 'Copy link', copied: 'Copied',
+      restart: 'Retake assessment', backHome: 'Back to home',
+      disclaimer: 'Screening estimate only. Not a clinical or diagnostic instrument. Scores are normed against a model population, not a supervised sample.',
+      verdictVeryHigh: 'Very high', verdictHigh: 'High', verdictAbove: 'Above average', verdictAvg: 'Average', verdictLow: 'Low',
+      cav1: 'Moderate practice effect: repeated matrices inflate scores by an estimated 3–6 points.',
+      cav2: 'Verbal items are language-dependent; a non-native speaker will be penalised.',
+      cav3: 'No measure of processing speed or long-term memory in this battery.',
+      reportTitle: 'Cognitive Ability Report', preparedFor: 'Prepared for', date: 'Date', certificate: 'Certificate of completion',
+      reviewHidden: 'Hidden — free report', unlockReview: 'Show my answers', reviewVisible: 'Showing answers',
+      savedBadge: 'Progress saved', autoSaved: 'Auto-saved on this device',
+      keyHint: 'Keyboard: 1–6 to answer, ← → to navigate, F to flag.',
+      allDone: 'All 32 items reviewed', collapse: 'Collapse'
+    },
+    bn: {
+      brand: 'মাইন্ডমেট্রিক', brandSub: 'কগনিটিভ অ্যাসেসমেন্ট',
+      navHow: 'যেভাবে কাজ করে', navScience: 'বিজ্ঞান', navFaq: 'প্রশ্নোত্তর',
+      landEyebrow: 'সাইকোমেট্রিক অ্যাসেসমেন্ট · v2.4',
+      landTitle: 'জানুন আপনার মস্তিষ্ক আসলে <em>কীভাবে</em> কাজ করে।',
+      landSub: 'চারটি ক্ষেত্র জুড়ে ৩২টি প্রশ্ন — ফ্লুইড রিজনিং, ওয়ার্কিং মেমোরি, ভাষাগত ও সংখ্যাগত দক্ষতা। ডিফিকাল্টি-ওয়েটেড স্কোরিং, বয়স-নর্ম ও একটি পূর্ণাঙ্গ রিপোর্ট — মাত্র ২৫ মিনিটে।',
+      ctaStart: 'অ্যাসেসমেন্ট শুরু করুন', ctaResume: 'টেস্ট চালিয়ে যান',
+      ctaTitle: 'আজই জেনে নিন আপনার স্কোর।',
+      qCounter: 'সেকশন {s} · প্রশ্ন {i} / {n}', distTitle: 'জনসংখ্যা বিতরণ',
+      bellSixty: '৬৮% মানুষ', secOf4: 'সেকশন {s} / ৪',
+      metaFree: 'ফ্রি · সাইন-আপ নেই', metaTime: '≈ ২৫ মিনিট', metaItems: '৩২ প্রশ্ন · ৪ বিভাগ', metaLocal: '১০০% আপনার ডিভাইসে',
+      trustText: 'স্ট্যান্ডার্ড স্কেল M=১০০, SD=১৫ — WAIS-IV ও Stanford–Binet-এর মতোই।',
+      statsTests: 'টি অ্যাসেসমেন্ট সম্পন্ন', statsReliability: 'ইন্টারনাল কনসিস্টেন্সি (α)', statsSd: 'স্ট্যান্ডার্ড ডেভিয়েশন',
+      secHowTitle: 'কুইজ নয় — একটা সত্যিকারের অ্যাসেসমেন্ট।',
+      secHowSub: 'চারটি স্বতন্ত্র সাবটেস্ট, টাইমড চেকপয়েন্ট, এবং প্রশ্নের কঠিনতা মিলিয়ে স্কোরিং।',
+      secScienceTitle: 'স্কোরের পেছনের সাইকোমেট্রিক্স।',
+      secFaqTitle: 'যা মানুষ সত্যিই জানতে চায়।',
+      domainFluid: 'ফ্লুইড রিজনিং', domainFluidD: 'ম্যাট্রিক্স, সিরিজ ও ভিন্ন-চিত্র চিহ্নিতকরণ — সাধারণ বুদ্ধির সবচেয়ে শক্তিশালী সূচক।',
+      domainMemory: 'ওয়ার্কিং মেমোরি', domainMemoryD: 'ডিজিট স্প্যান সামনে-পেছনে, এবং চাপের মধ্যে মানসিক গণিত।',
+      domainVerbal: 'ভাষাগত দক্ষতা', domainVerbalD: 'সমার্থক শব্দ ও শব্দ-সম্পর্ক। ভাষা-নির্ভর, তাই আলাদাভাবে ওয়েট করা।',
+      domainNumeric: 'সংখ্যাগত দক্ষতা', domainNumericD: 'সংখ্যা সিরিজ ও পরিমাণগত যুক্তি। গতি নয়, প্যাটার্ন ধরাই আসল।',
+      stepHow1: 'আপনার প্রোফাইল দিন', stepHow1D: 'বয়স-ব্যান্ড ও ভাষা ঠিক করে দেয় আপনার স্কোর কোন নর্ম-গ্রুপের সাথে তুলনা হবে।',
+      stepHow2: 'চারটি টাইমড সাবটেস্ট', stepHow2D: 'একবারে একটি প্রশ্ন। ফ্ল্যাগ করে রেখে সেকশন শেষ হওয়ার আগে ফিরে আসতে পারবেন।',
+      stepHow3: 'অ্যাডাপটিভ ওয়েটেড স্কোর', stepHow3D: 'কঠিন প্রশ্নের ওজন বেশি; তারপর বেইজিয়ান শিঙ্কিং দিয়ে একক-পরীক্ষার ভুল কমানো হয়।',
+      stepHow4: 'রিপোর্ট ও সার্টিফিকেট', stepHow4D: 'কনফিডেন্স ব্যান্ডসহ IQ, পার্সেন্টাইল, ডোমেইন প্রোফাইল, সার্টিফিকেট ও PDF এক্সপোর্ট।',
+      sciBell: 'ডেভিয়েশন IQ', sciBellD: 'আপনার কাঁচা স্কোর M=১০০, SD=১৫ স্কেলে বসানো হয়। জনসংখ্যার প্রায় ৬৮% থাকে ৮৫ থেকে ১১৫-এর মধ্যে।',
+      sciWeight: 'কঠিনতার ওজন', sciWeightD: 'প্রতিটি প্রশ্নের কঠিনতা (b) ঠিক করে সঠিক উত্তরের অবদান কত। অনুমানের সম্ভাবনা ১/৬ ধরানো হয়।',
+      sciShrink: 'রিলায়েবিলিটি শিঙ্কেজ', sciShrinkD: 'ছোট টেস্টে শব্দ থাকে। টেস্ট রিলায়েবিলিটি দিয়ে ফলকে গড়ের দিকে টেনে আনা হয়, তারপর ৯০% ব্যান্ড দেখানো হয়।',
+      sciNorms: 'বয়স-নর্ম', sciNormsD: 'চারটি বয়স-ব্যান্ডের আলাদা গড় ও ঢাল, যাতে ১৪ বছরের কিশোর আর ৪৫ বছরের পূর্ণবয়স্ক ন্যায্যভাবে তুলনীয় হয়।',
+      faqA1: 'চারটি সাবটেস্টে ৩২টি প্রশ্ন — ফ্লুইড রিজনিং, ওয়ার্কিং মেমোরি, ভাষাগত ও সংখ্যাগত দক্ষতা, নির্দেশিত সময় ২৫ মিনিট। স্কোর স্ট্যান্ডার্ড ডেভিয়েশন-IQ স্কেলে (M=১০০, SD=১৫)।',
+      faqQ2: 'এটি কি ক্লিনিক্যালি বৈধ IQ টেস্ট?',
+      faqA2: 'না। এটি প্রকাশিত আইটেম-ডিজাইন (Raven-স্টাইল ম্যাট্রিক্স, ICAR-স্টাইল সিরিজ) ভিত্তিক একটি সাইকোমেট্রিক স্ক্রিনিং টুল — ডায়াগনস্টিক নয়। ক্লিনিক্যাল IQ কেবল লাইসেন্সধারী সাইকোলজিস্টের তত্ত্বাবধানে সম্ভব।',
+      faqQ3: 'স্কোর কীভাবে হিসাব হয়?',
+      faqA3: 'প্রতিটি সঠিক উত্তরের কঠিনতা-ওজন যোগ হয়। ডোমেইন স্কোর নর্ম-রেফারেন্সের বিপরীতে z-স্কোর হয়, তারপর ফ্লুইড-প্রধান ওয়েটে মিলিয়ে রিলায়েবিলিটি দিয়ে গড়ের দিকে শিঙ্ক করা হয়, শেষে IQ, পার্সেন্টাইল ও ৯০% ব্যান্ড।',
+      faqQ4: 'এতে কি কোনো খরচ আছে?',
+      faqA4: 'না। সাইন-আপ নেই, ইমেইল-ওয়াল নেই, পেওয়াল নেই। PDF রিপোর্টসহ সবকিছু আপনার ডিভাইসেই তৈরি হয়।',
+      faqQ5: 'সময়সীমা কেন?',
+      faqA5: 'প্রসেসিং স্পিড বুদ্ধির একটি স্বীকৃত উপাদান, আর সময়সীমা না থাকলে অতিরিক্ত ভাবনার সুযোগ তৈরি হয়। প্রতিটি সেকশনের আলাদা সময়; না-উত্তর দেওয়া প্রশ্নে শূন্য।',
+      faqQ6: 'আমার উত্তর কি কোথাও আপলোড হয়?',
+      faqA6: 'না। পুরো অ্যাসেসমেন্ট ব্রাউজারেই চলে এবং অগ্রগতি কেবল এই ব্রাউজারের লোকাল স্টোরেজে থাকে। কিছুই ডিভাইস ছাড়ে না।',
+      setupTitle: 'শুরুর আগে', setupSub: 'দুটি তথ্য আপনার নর্ম-গ্রুপ ঠিক করে। কোনোটিই ডিভাইস ছাড়ে না।',
+      ageLabel: 'বয়স-ব্যান্ড', ageHint: 'তুলনার নর্ম-গ্রুপ বেছে নিতে ব্যবহৃত হয়।',
+      langLabel: 'টেস্টের ভাষা', langHint: 'যে ভাষায় দেবেন, সেই ভাষার মধ্যে ভাষাগত প্রশ্ন মূল্যায়িত হবে।',
+      consent: 'আমি বুঝেছি এটি একটি স্ক্রিনিং অনুমান, ক্লিনিক্যাল ডায়াগনসিস নয় — এবং ফলটিকে তেমনভাবে ব্যবহার করব না।',
+      consentErr: 'চালিয়ে যেতে সম্মতি দিন।',
+      startNow: 'সেকশন ১ / ৪ শুরু করুন',
+      sectionLabel: 'সেকশন', itemOf: '/', ofItems: 'প্রশ্ন',
+      submitSection: 'সেকশন শেষ করুন', nextSection: 'পরের সেকশন', prevQ: 'পেছনে', nextQ: 'সামনে',
+      flag: 'ফ্ল্যাগ', unflag: 'ফ্ল্যাগড', skip: 'স্কিপ',
+      paletteTitle: 'প্রশ্নসমূহ', paletteLegend: 'ফ্ল্যাগড', paletteLegend2: 'উত্তর দেওয়া', paletteLegend3: 'বর্তমান',
+      timeLeft: 'বাকি সময়', guide: 'নির্দেশিত সময়', sectionSaved: 'উত্তর সংরক্ষিত',
+      pausedTitle: 'বিরতিতে', pausedSub: 'ঘড়ি থামানো আছে। সময় নিন — আপনার উত্তর নিরাপদে আছে।',
+      resume: 'চালিয়ে যান', quit: 'টেস্ট বাতিল', confirmQuit: 'পুরো অ্যাসেসমেন্ট নতুন করে শুরু করবেন? সব উত্তর মুছে যাবে।',
+      confirmSubmit: 'এই সেকশনে {n}টি প্রশ্নের উত্তর দেননি। তবুও শেষ করবেন?',
+      timeUp: 'এই সেকশনের সময় শেষ। স্বয়ংক্রিয়ভাবে জমা হয়েছে।',
+      scored: 'আপনার প্রোফাইল স্কোর হচ্ছে…', scoredSub: 'ওয়েটিং, পার্সেন্টাইল ও রিপোর্ট তৈরি চলছে।',
+      reportReady: 'আপনার রিপোর্ট প্রস্তুত।',
+      iqScore: 'ফুল-স্কেল IQ অনুমান', percentile: 'পার্সেন্টাইল', band90: '৯০% কনফিডেন্স ব্যান্ড',
+      rankLine: 'আপনার নর্ম-গ্রুপের {p}% মানুষের চেয়ে ভালো',
+      bandLabel: 'শ্রেণি', timeUsed: 'ব্যবহৃত সময়', accuracy: 'কাঁচা নির্ভুলতা',
+      secDomainTitle: 'ডোমেইন প্রোফাইল', secDistTitle: 'আপনি কোথায় আছেন', secItemTitle: 'প্রশ্ন পর্যালোচনা', secPracticeTitle: 'পরবর্তী ধাপ',
+      correct: 'সঠিক', wrong: 'ভুল', skippedL: 'বাদ', yourAnswer: 'আপনার উত্তর', key: 'সঠিক উত্তর', difficulty: 'কঠিনতা',
+      distYou: 'আপনি', distAvg: 'গড়',
+      practiceNote: 'চর্চার প্রভাব ছোট নয় — রিজনিং স্কোরে সত্যিই কাজ করে। তিনটি ড্রিল:',
+      prac1: 'ম্যাট্রিক্স পাজল, দিনে ১০ মিনিট — নিয়মগুলো বারবার আসে: ঘূর্ণন, প্রগ্রেশন, XOR।',
+      prac2: 'ডিজিট স্প্যান উল্টো, ৫ মিনিট — মনে রাখুন ও উল্টে বলুন, লিখবেন না।',
+      prac3: 'সংখ্যা সিরিজ, ১০ মিনিট — অনুপাতের আগে সবসময় অন্তর (difference table) দেখুন।',
+      exportPdf: 'PDF রিপোর্ট ডাউনলোড', printHint: 'প্রিন্ট ডায়ালগে “Save as PDF” বেছে নিন।',
+      goDrive: 'Google Drive-এ খুলুন', shareLinked: 'লিংক কপি', copied: 'কপি হয়েছে',
+      restart: 'আবার পরীক্ষা দিন', backHome: 'হোমে ফিরুন',
+      disclaimer: 'শুধুমাত্র স্ক্রিনিং অনুমান। ক্লিনিক্যাল বা ডায়াগনস্টিক টুল নয়। স্কোর একটি মডেল জনসংখ্যার বিপরীতে নর্ম করা, তত্ত্বাবধানে নেওয়া নমুনার নয়।',
+      verdictVeryHigh: 'অত্যন্ত উচ্চ', verdictHigh: 'উচ্চ', verdictAbove: 'গড়ের উপরে', verdictAvg: 'গড়', verdictLow: 'নিম্ন',
+      cav1: 'মাঝারি প্র্যাকটিস ইফেক্ট: একই ম্যাট্রিক্স বারবার দিলে স্কোর আনুমানিক ৩–৬ পয়েন্ট বাড়ে।',
+      cav2: 'ভাষাগত প্রশ্ন ভাষা-নির্ভর; মাতৃভাষা নয় এমন কারো স্কোর কমতে পারে।',
+      cav3: 'এই ব্যাটারিতে প্রসেসিং স্পিড বা দীর্ঘমেয়াদি স্মৃতির মাপ নেই।',
+      reportTitle: 'কগনিটিভ অ্যাবিলিটি রিপোর্ট', preparedFor: 'প্রস্তুত', date: 'তারিখ', certificate: 'সম্পন্নতার সার্টিফিকেট',
+      reviewHidden: 'লুকানো — ফ্রি রিপোর্ট', unlockReview: 'আমার উত্তর দেখুন', reviewVisible: 'উত্তর দেখানো হচ্ছে',
+      savedBadge: 'অগ্রগতি সংরক্ষিত', autoSaved: 'এই ডিভাইসে অটো-সেভ',
+      keyHint: 'কীবোর্ড: উত্তর দিতে ১–৬, নড়তে ← →, ফ্ল্যাগ করতে F।',
+      allDone: '৩২টি প্রশ্ন পর্যালোচনা সম্পন্ন', collapse: 'গুটিয়ে নিন'
+    }
+  };
+
+  window.IQ = window.IQ || {};
+  window.IQ.i18n = {
+    lang: 'bn',
+    t: function (key, vars) {
+      const pack = T[this.lang] || T.en;
+      let s = (pack[key] !== undefined ? pack[key] : T.en[key] !== undefined ? T.en[key] : key);
+      if (vars) Object.keys(vars).forEach(function (k) { s = s.replace(new RegExp('\\{' + k + '\\}', 'g'), vars[k]); });
+      return s;
+    },
+    set: function (l) { this.lang = (l === 'en') ? 'en' : 'bn'; },
+    packs: T
+  };
+})();
+
+/* ---- figures.js ---- */
+/* ==========================================================================
+   figures.js — programmatic SVG item graphics
+   Every visual item is generated (not a raster image), so the whole test is
+   one self-contained HTML file with zero external assets.
+   ========================================================================== */
+(function () {
+  'use strict';
+  const U = window.IQ.util, f = U.f;
+  const POS = [[24, 24], [50, 24], [76, 24], [24, 50], [50, 50], [76, 50], [24, 76], [50, 76], [76, 76]];
+  const POSC = [[26, 26], [50, 26], [74, 26], [26, 50], [50, 50], [74, 50], [26, 74], [50, 74], [74, 74]];
+  const COUNT_SPOTS = [[26, 26], [50, 26], [74, 26], [26, 50], [50, 50], [74, 50], [26, 74], [50, 74], [74, 74]];
+
+  /* ---------------- primitives ---------------- */
+  function dotGrid(set, p) {
+    return POS.map(function (pt, i) {
+      const on = set.indexOf(i) >= 0;
+      return '<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="8.5" fill="' + (on ? p.solid : 'none') +
+        '" stroke="' + (on ? p.solid : p.lineSoft) + '" stroke-width="2"/>';
+    }).join('');
+  }
+  function countShapes(n, p, shape) {
+    let out = '';
+    for (let i = 0; i < n && i < 9; i++) {
+      const pt = COUNT_SPOTS[i];
+      out += shape === 'sq'
+        ? '<rect x="' + (pt[0] - 8) + '" y="' + (pt[1] - 8) + '" width="16" height="16" rx="2.5" fill="' + p.solid + '"/>'
+        : '<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="8.5" fill="' + p.solid + '"/>';
+    }
+    return out;
+  }
+  function hand(deg, p, len) {
+    const a = (deg - 90) * Math.PI / 180, L = len || 33;
+    const x = 50 + L * Math.cos(a), y = 50 + L * Math.sin(a);
+    return '<line x1="50" y1="50" x2="' + f(x) + '" y2="' + f(y) + '" stroke="' + p.solid +
+      '" stroke-width="7" stroke-linecap="round"/><circle cx="' + f(x) + '" cy="' + f(y) + '" r="9.5" fill="' + p.solid +
+      '"/><circle cx="50" cy="50" r="5" fill="' + p.mid + '"/>';
+  }
+  function marker(idx, p) {
+    return POS.map(function (pt, i) {
+      const on = i === idx;
+      return '<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="' + (on ? 10 : 3.2) + '" fill="' +
+        (on ? p.solid : p.soft) + '"/>';
+    }).join('');
+  }
+  function union(a, b) { return a.concat(b.filter(function (v) { return a.indexOf(v) < 0; })).sort(function (x, y) { return x - y; }); }
+  function inter(a, b) { return a.filter(function (v) { return b.indexOf(v) >= 0; }); }
+  function xor(a, b) { return union(a.filter(function (v) { return b.indexOf(v) < 0; }), b.filter(function (v) { return a.indexOf(v) < 0; })); }
+  function sig(set) { return set.slice().sort(function (x, y) { return x - y; }).join('-'); }
+
+  function cellSvg(inner) { return U.svg('0 0 100 100', inner, 'opt-svg'); }
+
+  function matrixSvg(cells, dark) {
+    const p = U.pal(dark), S = 92, G = 11, M = 5;
+    const total = 2 * M + 3 * S + 2 * G;
+    let body = '';
+    for (let i = 0; i < 9; i++) {
+      const r = Math.floor(i / 3), c = i % 3;
+      const x = M + c * (S + G), y = M + r * (S + G);
+      if (cells[i] === null) {
+        body += '<rect x="' + x + '" y="' + y + '" width="' + S + '" height="' + S + '" rx="12" fill="none" stroke="' +
+          p.line + '" stroke-width="2.2" stroke-dasharray="7 6"/>' +
+          '<text x="' + (x + S / 2) + '" y="' + (y + S / 2 + 13) + '" text-anchor="middle" font-size="40" font-weight="700" fill="' +
+          p.line + '" font-family="system-ui,sans-serif">?</text>';
+      } else {
+        body += '<rect x="' + x + '" y="' + y + '" width="' + S + '" height="' + S + '" rx="12" fill="' + p.cell +
+          '" stroke="' + p.line + '" stroke-width="1.5"/>' +
+          '<g transform="translate(' + x + ',' + y + ') scale(' + (S / 100) + ')">' + cells[i] + '</g>';
+      }
+    }
+    return U.svg('0 0 ' + total + ' ' + total, body);
+  }
+
+  function matrixItem(kind, seed, dark) {
+    const p = U.pal(dark), r = U.rng(U.hash('mxi' + kind + seed));
+    let cells = [], correctDesc = '';
+    const base = {};
+
+    if (kind === 'xor' || kind === 'union') {
+      const op = kind === 'union' ? union : xor;
+      const A = [], B = [], RES = [];
+      for (let i = 0; i < 3; i++) {
+        const a = [], b = [];
+        for (let k = 0; k < 9; k++) if (r() < 0.4) a.push(k);
+        for (let k = 0; k < 9; k++) if (r() < 0.4) b.push(k);
+        A.push(a); B.push(b); RES.push(op(a, b));
+      }
+      for (let i = 0; i < 3; i++) { cells.push(dotGrid(A[i], p)); cells.push(dotGrid(B[i], p)); cells.push(dotGrid(RES[i], p)); }
+      const corr = RES[2], a2 = A[2], b2 = B[2];
+      const raw = [
+        { s: corr, ok: true }, { s: kind === 'union' ? xor(a2, b2) : union(a2, b2) }, { s: inter(a2, b2) },
+        { s: a2 }, { s: b2 }, { s: union(corr, [8]) }, { s: xor(corr, [4]) }, { s: union(a2, b2).slice(0, 3) }
+      ];
+      const out = dedupeOptions(raw, 's', sig, function (v) { return cellSvg(dotGrid(v, p)); }, seed + kind);
+      base.options = out;
+      correctDesc = 'grid';
+    } else if (kind === 'rotate') {
+      const bases = [5, 30, 55].map(function (b) { return b + Math.floor(r() * 2) * 5; });
+      for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) cells.push(hand(bases[row] + col * 45, p));
+      const target = (bases[2] + 90) % 360;
+      const raw = [{ a: target, ok: true }, { a: (target + 45) % 360 }, { a: (target + 315) % 360 },
+        { a: (target + 90) % 360 }, { a: (target + 180) % 360 }, { a: (target + 135) % 360 }, { a: (target + 225) % 360 }];
+      base.options = dedupeOptions(raw, 'a', function (v) { return 'a' + v; }, function (v) { return cellSvg(hand(v, p)); }, seed + kind);
+    } else if (kind === 'count') {
+      const starts = [1, 2, 3].map(function (b) { return b + Math.floor(r() * 2); });
+      const shape = r() > 0.5 ? 'sq' : 'ci';
+      for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) cells.push(countShapes(Math.min(9, starts[row] + col * 2), p, shape));
+      const target = Math.min(9, starts[2] + 4);
+      const pool = [target, target - 1, target + 1, target - 2, target + 2, 9 - target, target - 3].filter(function (n) { return n >= 1 && n <= 9; });
+      const raw = pool.map(function (n) { return { n: n, ok: n === target }; });
+      base.options = dedupeOptions(raw, 'n', function (v) { return 'n' + v; }, function (v) { return cellSvg(countShapes(v, p, shape)); }, seed + kind);
+    } else { /* move */
+      const starts = [0, 3, 6].map(function (b) { return (b + Math.floor(r() * 2)) % 9; });
+      for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) cells.push(marker((starts[row] + col) % 9, p));
+      const target = (starts[2] + 2) % 9;
+      const pool = [target, (target + 1) % 9, (target + 8) % 9, (target + 3) % 9, (target + 6) % 9, (target + 4) % 9];
+      const raw = pool.map(function (k) { return { k: k, ok: k === target }; });
+      base.options = dedupeOptions(raw, 'k', function (v) { return 'k' + v; }, function (v) { return cellSvg(marker(v, p)); }, seed + kind);
+    }
+
+    const cellsWithHole = cells.slice(0, 8).concat([null]);
+    base.q = matrixSvg(cellsWithHole, dark);
+    return base;
+  }
+
+  function dedupeOptions(raw, key, keyFn, drawFn, seedStr) {
+    const seen = {}, list = [];
+    raw.forEach(function (o) {
+      const v = o[key], k = keyFn(v);
+      if (seen[k]) return;
+      seen[k] = 1; list.push(o);
+    });
+    let opts = list.slice(0, 6);
+    if (!opts.some(function (o) { return o.ok; })) {
+      const key = opts.length ? Object.keys(opts[0])[0] : 'a';
+      opts.unshift({ ok: true });
+      opts[0][key] = raw.filter(function (o) { return o.ok; }).map(function (o) { return o[key]; })[0];
+    }
+    const shuffled = U.shuffleSeeded(opts.map(function (o, i) { return i; }), 'opt' + seedStr).map(function (i) { return opts[i]; });
+    return shuffled.map(function (o) { return { svg: drawFn(o[key]), correct: !!o.ok }; });
+  }
+
+  /* ---------------- series dots (working memory / fluid) ---------------- */
+  function seriesDots(start, step, dark, panels) {
+    const p = U.pal(dark), n = panels || 3, S = 78, G = 12, M = 4;
+    const total = 2 * M + n * S + (n - 1) * G;
+    let body = '';
+    for (let i = 0; i < n; i++) {
+      const x = M + i * (S + G), set = [];
+      const count = start + i * step;
+      for (let k = 0; k < Math.min(9, count); k++) set.push(i % 2 === 0 ? k : 8 - k);
+      body += '<rect x="' + x + '" y="' + M + '" width="' + S + '" height="' + S + '" rx="10" fill="' + p.cell +
+        '" stroke="' + p.line + '" stroke-width="1.5"/>' +
+        '<g transform="translate(' + x + ',' + M + ') scale(' + (S / 100) + ')">' + dotGrid(set, p) + '</g>';
+      if (i < n - 1) {
+        body += '<text x="' + (x + S + G / 2) + '" y="' + (M + S / 2 + 9) + '" text-anchor="middle" font-size="22" font-weight="700" fill="' +
+          p.line + '" font-family="system-ui,sans-serif">›</text>';
+      }
+    }
+    return U.svg('0 0 ' + total + ' ' + (M * 2 + S), body);
+  }
+
+  function dotsSeriesItem(start, step, dark, seed) {
+    const p = U.pal(dark);
+    const q = seriesDots(start, step, dark, 3);
+    const target = start + 3 * step;
+    const pool = [target, target + step, target - step, target + 2 * step, target - 2 * step, target + 3 * step]
+      .filter(function (n) { return n >= 1 && n <= 9; });
+    const raw = pool.map(function (n) { return { n: n, ok: n === target }; });
+    return { q: q, options: dedupeOptions(raw, 'n', function (v) { return 'n' + v; }, function (v) { return cellSvg(countShapes(v, p, 'ci')); }, 'ds' + seed) };
+  }
+
+  /* ---------------- odd one out ---------------- */
+  function glyph(deg, mirrored, p, scaled) {
+    const pts = [[26, 18], [82, 34], [56, 82], [44, 44]];
+    const s = scaled || 1;
+    const poly = pts.map(function (pt) {
+      let x = (pt[0] - 50) * s, y = (pt[1] - 50) * s;
+      if (mirrored) x = -x;
+      const a = deg * Math.PI / 180;
+      const rx = x * Math.cos(a) - y * Math.sin(a), ry = x * Math.sin(a) + y * Math.cos(a);
+      return f(50 + rx) + ',' + f(50 + ry);
+    }).join(' ');
+    return '<polygon points="' + poly + '" fill="' + p.solid + '" stroke="' + p.solid + '" stroke-width="1"/>' +
+      '<circle cx="50" cy="50" r="4" fill="' + p.cell + '"/>';
+  }
+
+  function oddOneOutItem(dark, seed) {
+    const p = U.pal(dark), r = U.rng(U.hash('ooo' + seed));
+    const base = Math.floor(r() * 6) * 15;
+    const angles = [0, 1, 2, 3, 4, 5].map(function (i) { return (base + i * 62 + (i % 2) * 13) % 360; });
+    const oddIdx = Math.floor(r() * 6);
+    const opts = angles.map(function (a, i) {
+      const mir = i === oddIdx;
+      return { svg: cellSvg(glyph(a, mir, p)), correct: mir };
+    });
+    const q = '<div class="ooo-row">' + angles.map(function (a, i) {
+      return '<div class="ooo-cell">' + cellSvg(glyph(a, i === oddIdx, p)) + '</div>';
+    }).join('') + '</div>';
+    return { q: '<div class="fig-wrap">' + q + '</div>', options: opts, noShuffle: true };
+  }
+
+  /* ---------------- paper folding ---------------- */
+  function paperSvg(holesArr, foldLine, p) {
+    const pts = holesArr.map(function (h) { return h; });
+    let body = '<rect x="14" y="14" width="72" height="72" rx="4" fill="' + p.cell + '" stroke="' + p.line + '" stroke-width="2"/>';
+    if (foldLine === 'v') body += '<line x1="50" y1="14" x2="50" y2="86" stroke="' + p.mid + '" stroke-width="1.6" stroke-dasharray="4 4"/>';
+    if (foldLine === 'h') body += '<line x1="14" y1="50" x2="86" y2="50" stroke="' + p.mid + '" stroke-width="1.6" stroke-dasharray="4 4"/>';
+    pts.forEach(function (h) { body += '<circle cx="' + h[0] + '" cy="' + h[1] + '" r="6.5" fill="' + p.solid + '"/>'; });
+    return body;
+  }
+
+  function foldItem(dark, seed) {
+    const p = U.pal(dark);
+    const hx = 34 + (seed % 3) * 4, hy = 30 + (seed % 2) * 12;
+    const q = U.svg('0 0 100 100', paperSvg([[hx, hy]], 'v', p), 'fig-svg fig-fold');
+    const unfolded = [[hx, hy], [100 - hx, hy]];
+    const wrongA = [[hx, hy], [hx, 100 - hy]];
+    const wrongB = [[hx, hy], [100 - hx, hy], [hx, 100 - hy], [100 - hx, 100 - hy]];
+    const wrongC = [[hx, hy]];
+    const wrongD = [[100 - hx, hy], [100 - hx, 100 - hy]];
+    const raw = [
+      { holes: unfolded, ok: true }, { holes: wrongA }, { holes: wrongB }, { holes: wrongC }, { holes: wrongD }
+    ];
+    const opts = raw.map(function (o) {
+      return { svg: U.svg('0 0 100 100', paperSvg(o.holes, null, p), 'opt-svg'), correct: !!o.ok };
+    });
+    return { q: '<div class="fig-wrap">' + q + '</div>', options: opts, noShuffle: false };
+  }
+
+  /* ---------------- public API ---------------- */
+  window.IQ = window.IQ || {};
+  window.IQ.fig = {
+    matrix: function (kind, seed, dark) { return matrixItem(kind, seed, dark); },
+    dotsSeries: dotsSeriesItem,
+    oddOneOut: oddOneOutItem,
+    fold: foldItem,
+    hand: hand, marker: marker, dotGrid: dotGrid, countShapes: countShapes,
+    paper: function (holes, dark) { return U.svg('0 0 100 100', paperSvg(holes, null, U.pal(dark)), 'opt-svg'); }
+  };
+})();
+
+/* ---- items.js ---- */
+/* ==========================================================================
+   items.js — the item bank (32 items, 4 domains, bilingual)
+   Item difficulty (b) is a logit-style parameter in [-2, +2.5] used by the
+   scoring engine to weight each correct response.
+   ========================================================================== */
+(function () {
+  'use strict';
+  const U = window.IQ.util, F = window.IQ.fig;
+
+  const SECTIONS = [
+    {
+      key: 'fluid', code: '01', icon: 'matrix', minutes: 9, weight: 0.40,
+      en: { name: 'Fluid reasoning', short: 'Matrices, series, odd-one-out', desc: 'Non-verbal pattern induction. The most g-loaded subtest in this battery.' },
+      bn: { name: 'ফ্লুইড রিজনিং', short: 'ম্যাট্রিক্স, সিরিজ, ভিন্ন-চিত্র', desc: 'অ-মৌখিক প্যাটার্ন অনুমান। এই ব্যাটারিতে সবচেয়ে বেশি g-লোডেড সাবটেস্ট।' }
+    },
+    {
+      key: 'wm', code: '02', icon: 'memory', minutes: 5, weight: 0.20,
+      en: { name: 'Working memory', short: 'Digit span, mental load', desc: 'Holding and manipulating information in short-term store.' },
+      bn: { name: 'ওয়ার্কিং মেমোরি', short: 'ডিজিট স্প্যান, মানসিক চাপ', desc: 'স্বল্পমেয়াদি স্মৃতিতে তথ্য ধরে রাখা ও নাড়াচাড়া করা।' }
+    },
+    {
+      key: 'verbal', code: '03', icon: 'verbal', minutes: 6, weight: 0.20,
+      en: { name: 'Verbal ability', short: 'Vocabulary, relations', desc: 'Crystallised verbal knowledge and semantic relations.' },
+      bn: { name: 'ভাষাগত দক্ষতা', short: 'শব্দভাণ্ডার, সম্পর্ক', desc: 'স্ফটিকিত ভাষাগত জ্ঞান ও শব্দার্থিক সম্পর্ক।' }
+    },
+    {
+      key: 'numeric', code: '04', icon: 'numeric', minutes: 6, weight: 0.20,
+      en: { name: 'Numerical ability', short: 'Series, quantitative logic', desc: 'Quantitative reasoning and structure detection in numbers.' },
+      bn: { name: 'সংখ্যাগত দক্ষতা', short: 'সিরিজ, পরিমাণগত যুক্তি', desc: 'সংখ্যায় কাঠামো শনাক্তকরণ ও পরিমাণগত যুক্তি।' }
+    }
+  ];
+
+  /* ------------------------------------------------------------------ *
+   *  VISUAL ITEMS (figures.js renders these)
+   * ------------------------------------------------------------------ */
+  const VISUAL = [
+    { id: 'fl-01', sec: 'fluid', kind: 'matrix', fk: 'xor', seed: 3, b: -0.6, level: 1,
+      en: { prompt: 'Which option completes the pattern?', rule: 'Third cell = first cell XOR second cell (overlapping dots cancel).' },
+      bn: { prompt: 'কোন অপশনটি প্যাটার্নটি সম্পূর্ণ করে?', rule: 'তৃতীয় ঘর = প্রথম ঘর XOR দ্বিতীয় ঘর (মিলে যাওয়া বিন্দু বাদ যায়)।' } },
+
+    { id: 'fl-02', sec: 'fluid', kind: 'matrix', fk: 'rotate', seed: 5, b: 0.1, level: 2,
+      en: { prompt: 'Which option completes the pattern?', rule: 'The hand advances 45° clockwise moving one cell to the right.' },
+      bn: { prompt: 'কোন অপশনটি প্যাটার্নটি সম্পূর্ণ করে?', rule: 'ডান দিকে এক ঘর সরলে কাঁটা ঘড়ির কাঁটার দিকে ৪৫° এগোয়।' } },
+
+    { id: 'fl-03', sec: 'fluid', kind: 'matrix', fk: 'count', seed: 8, b: 0.35, level: 2,
+      en: { prompt: 'Which option completes the pattern?', rule: 'The number of shapes rises by two along each row.' },
+      bn: { prompt: 'কোন অপশনটি প্যাটার্নটি সম্পূর্ণ করে?', rule: 'প্রতি সারিতে ডান দিকে গেলে আকৃতির সংখ্যা দুই করে বাড়ে।' } },
+
+    { id: 'fl-04', sec: 'fluid', kind: 'matrix', fk: 'move', seed: 11, b: 0.75, level: 3,
+      en: { prompt: 'Which option completes the pattern?', rule: 'The marker steps one grid position right each cell, wrapping at the end of a row.' },
+      bn: { prompt: 'কোন অপশনটি প্যাটার্নটি সম্পূর্ণ করে?', rule: 'মার্কার প্রতি ঘরে একটি অবস্থান ডানে সরে; সারির শেষে গিয়ে পরের সারিতে যায়।' } },
+
+    { id: 'fl-05', sec: 'fluid', kind: 'matrix', fk: 'union', seed: 17, b: 0.6, level: 3,
+      en: { prompt: 'Which option completes the pattern?', rule: 'Third cell = union of the first two cells.' },
+      bn: { prompt: 'কোন অপশনটি প্যাটার্নটি সম্পূর্ণ করে?', rule: 'তৃতীয় ঘর = প্রথম ও দ্বিতীয় ঘরের মিলিত বিন্দু।' } },
+
+    { id: 'fl-06', sec: 'fluid', kind: 'matrix', fk: 'xor', seed: 23, b: 1.25, level: 4,
+      en: { prompt: 'Which option completes the pattern?', rule: 'Third cell = XOR of the first two cells; element count increases left to right.' },
+      bn: { prompt: 'কোন অপশনটি প্যাটার্নটি সম্পূর্ণ করে?', rule: 'তৃতীয় ঘর = প্রথম দুটির XOR; বিন্দুর সংখ্যা বাঁ থেকে ডানে বাড়ে।' } },
+
+    { id: 'fl-07', sec: 'fluid', kind: 'dots', start: 1, step: 2, seed: 31, b: 0.2, level: 2,
+      en: { prompt: 'How many dots belong in the next panel?', rule: 'Each panel adds two dots.' },
+      bn: { prompt: 'পরের ঘরে কতটি বিন্দু হবে?', rule: 'প্রতিটি ঘরে দুইটি বিন্দু যোগ হয়।' } },
+
+    { id: 'fl-08', sec: 'fluid', kind: 'dots', start: 9, step: -2, seed: 37, b: 0.9, level: 3,
+      en: { prompt: 'How many dots belong in the next panel?', rule: 'Each panel removes two dots.' },
+      bn: { prompt: 'পরের ঘরে কতটি বিন্দু হবে?', rule: 'প্রতিটি ঘরে দুইটি বিন্দু কমে।' } },
+
+    { id: 'fl-09', sec: 'fluid', kind: 'odd', seed: 41, b: 1.1, level: 4,
+      en: { prompt: 'Five of these six shapes are related. Which one does not belong?', rule: 'All others are pure rotations of one shape; the odd one is a mirror image.' },
+      bn: { prompt: 'এই ছয়টি আকৃতির পাঁচটি একই পরিবারের। কোনটি আলাদা?', rule: 'বাকি সব একটি আকৃতির ঘূর্ণন; আলাদাটি প্রতিবিম্ব (mirror image)।' } },
+
+    { id: 'fl-10', sec: 'fluid', kind: 'fold', seed: 43, b: 1.45, level: 4,
+      en: { prompt: 'The square is folded down its dashed midline and a single hole is punched. Which sheet shows the holes when fully unfolded?', rule: 'Unfolding reflects the hole across the fold line.' },
+      bn: { prompt: 'বর্গাকার কাগজটি ড্যাশ-লাইন বরাবর ভাঁজ করা হয়েছে এবং একটি ছিদ্র করা হয়েছে। সম্পূর্ণ খুললে কোনটি সঠিক?', rule: 'ভাঁজ খুললে ছিদ্রটি ভাঁজ-রেখার সাপেক্ষে প্রতিফলিত হয়।' } }
+  ];
+
+  /* ------------------------------------------------------------------ *
+   *  TEXT ITEMS (bilingual, parallel option order)
+   * ------------------------------------------------------------------ */
+  const TEXT = [
+    /* ---------------------------- WORKING MEMORY --------------------------- */
+    { id: 'wm-01', sec: 'wm', kind: 'text', b: -0.9, level: 1,
+      en: { prompt: 'Read the series once. Which digit was in the 4th position?',
+        stem: '<div class="span"><span>7</span><span>3</span><span>9</span><span>4</span><span>1</span><span>8</span></div>',
+        options: ['7', '9', '4', '1', '8'], answer: 2,
+        rule: 'Digit span forward — 7 3 9 4 1 8, so the 4th is 4.' },
+      bn: { prompt: 'সিরিজটি একবার পড়ুন। ৪র্থ স্থানে কোন অঙ্কটি ছিল?',
+        stem: '<div class="span"><span>7</span><span>3</span><span>9</span><span>4</span><span>1</span><span>8</span></div>',
+        options: ['7', '9', '4', '1', '8'], answer: 2,
+        rule: 'ডিজিট স্প্যান সামনে — ৭ ৩ ৯ ৪ ১ ৮, তাই ৪র্থটি ৪।' } },
+
+    { id: 'wm-02', sec: 'wm', kind: 'text', b: 0.5, level: 2,
+      en: { prompt: 'Which series is the one above written in reverse?',
+        stem: '<div class="span"><span>5</span><span>2</span><span>8</span><span>6</span><span>3</span></div>',
+        options: ['3 6 8 2 5', '3 8 6 2 5', '3 6 2 8 5', '5 2 8 6 3', '6 3 2 8 5'], answer: 0,
+        rule: 'Backward span: 3 6 8 2 5.' },
+      bn: { prompt: 'উপরের সিরিজটি উল্টো করে লিখলে কোনটি হবে?',
+        stem: '<div class="span"><span>5</span><span>2</span><span>8</span><span>6</span><span>3</span></div>',
+        options: ['3 6 8 2 5', '3 8 6 2 5', '3 6 2 8 5', '5 2 8 6 3', '6 3 2 8 5'], answer: 0,
+        rule: 'উল্টো স্প্যান: ৩ ৬ ৮ ২ ৫।' } },
+
+    { id: 'wm-03', sec: 'wm', kind: 'text', b: 0.1, level: 2,
+      en: { prompt: 'A file holds 60 pages. You read 25% on Monday, then 5 pages on Tuesday. How many pages remain?',
+        options: ['30', '40', '35', '45', '32'], answer: 1,
+        rule: '25% of 60 = 15; 60 − 15 − 5 = 40.' },
+      bn: { prompt: 'একটি ফাইলে ৬০ পৃষ্ঠা। সোমবার ২৫% পড়লেন, মঙ্গলবার আরও ৫ পৃষ্ঠা। কত পৃষ্ঠা বাকি?',
+        options: ['৩০', '৪০', '৩৫', '৪৫', '৩২'], answer: 1,
+        rule: '৬০-এর ২৫% = ১৫; ৬০ − ১৫ − ৫ = ৪০।' } },
+
+    { id: 'wm-04', sec: 'wm', kind: 'text', b: 0.8, level: 3,
+      en: { prompt: 'Two lists are interleaved below. What is the 3rd item of the second list?',
+        stem: '<div class="span"><span>B</span><span>4</span><span>R</span><span>9</span><span>A</span><span>2</span><span>V</span><span>7</span><span>E</span><span>1</span></div>',
+        options: ['2', '7', '9', '4', 'A'], answer: 0,
+        rule: 'Odd positions: B R A V E. Even positions: 4 9 2 7 1 — so the 3rd is 2.' },
+      bn: { prompt: 'নিচে দুটি তালিকা পরপর মেশানো আছে। দ্বিতীয় তালিকার ৩য় পদ কোনটি?',
+        stem: '<div class="span"><span>B</span><span>4</span><span>R</span><span>9</span><span>A</span><span>2</span><span>V</span><span>7</span><span>E</span><span>1</span></div>',
+        options: ['2', '7', '9', '4', 'A'], answer: 0,
+        rule: 'বিজোড় অবস্থান: B R A V E। জোড় অবস্থান: 4 9 2 7 1 — তাই ৩য়টি 2।' } },
+
+    { id: 'wm-05', sec: 'wm', kind: 'text', b: 1.3, level: 4,
+      en: { prompt: 'Start with 40. Halve it, add 7, multiply by 3, then subtract 6. What is the result?',
+        options: ['75', '81', '69', '72', '78'], answer: 0,
+        rule: '40 → 20 → 27 → 81 → 75.' },
+      bn: { prompt: '৪০ দিয়ে শুরু করুন। অর্ধেক করুন, ৭ যোগ করুন, ৩ দিয়ে গুণ করুন, তারপর ৬ বিয়োগ করুন। ফল কত?',
+        options: ['৭৫', '৮১', '৬৯', '৭২', '৭৮'], answer: 0,
+        rule: '৪০ → ২০ → ২৭ → ৮১ → ৭৫।' } },
+
+    { id: 'wm-06', sec: 'wm', kind: 'text', b: 1.0, level: 4,
+      en: { prompt: 'A train leaves at 09:40 and takes 2 h 55 min. A second train leaves 40 minutes later and takes 2 h 10 min. Which arrives first, and by how many minutes?',
+        options: ['Second, by 5 min', 'First, by 5 min', 'Second, by 45 min', 'They arrive together', 'Second, by 15 min'], answer: 0,
+        rule: 'First: 12:35. Second: 10:20 + 2:10 = 12:30 — the second is 5 minutes earlier.' },
+      bn: { prompt: 'একটি ট্রেন ০৯:৪০-এ ছেড়ে ২ ঘণ্টা ৫৫ মিনিট চলে। অন্য ট্রেন ৪০ মিনিট পরে ছেড়ে ২ ঘণ্টা ১০ মিনিট চলে। কোনটি আগে পৌঁছাবে, কত মিনিট আগে?',
+        options: ['দ্বিতীয়টি, ৫ মিনিট', 'প্রথমটি, ৫ মিনিট', 'দ্বিতীয়টি, ৪৫ মিনিট', 'দুটোই একসাথে', 'দ্বিতীয়টি, ১৫ মিনিট'], answer: 0,
+        rule: 'প্রথম: ১২:৩৫। দ্বিতীয়: ১০:২০ + ২:১০ = ১২:৩০ — দ্বিতীয়টি ৫ মিনিট আগে।' } },
+
+    { id: 'wm-07', sec: 'wm', kind: 'text', b: 1.6, level: 4,
+      en: { prompt: 'A sequence starts 4, 7, 2, 9. A rule says: keep only the items larger than the one before them. Which subseries results?',
+        options: ['4, 7, 9', '7, 9', '4, 2', '7, 2, 9', '2, 9'], answer: 0,
+        rule: 'Keep the first item; then keep only items greater than the one immediately before them: 4 (kept), 7 > 4 kept, 2 dropped, 9 > 2 kept → 4, 7, 9.' },
+      bn: { prompt: 'সিরিজ: ৪, ৭, ২, ৯। নিয়ম: কেবল সেই পদগুলো রাখুন যেগুলো আগের পদের চেয়ে বড়। কোন উপসিরিজটি তৈরি হবে?',
+        options: ['৪, ৭, ৯', '৭, ৯', '৪, ২', '৭, ২, ৯', '২, ৯'], answer: 0,
+        rule: 'প্রথম পদ রাখা হয়, ৭ > ৪ রাখা, ২ বাদ, ৯ > ২ রাখা → ৪, ৭, ৯।' } },
+
+    /* ------------------------------- VERBAL ------------------------------- */
+    { id: 'vn-01', sec: 'verbal', kind: 'text', b: -1.0, level: 1,
+      en: { prompt: 'Choose the word closest in meaning to <em>“candid”</em>.', options: ['Frank', 'Cautious', 'Elegant', 'Temporary', 'Bitter'], answer: 0, rule: 'Candid = open and honest, i.e. frank.' },
+      bn: { prompt: '<em>“Candid”</em> শব্দের সবচেয়ে কাছাকাছি অর্থ কোনটি?', options: ['সরল/অকপট', 'সতর্ক', 'সুন্দর', 'সাময়িক', 'তিক্ত'], answer: 0, rule: 'Candid = খোলাখুলি ও সৎ, অর্থাৎ অকপট।' } },
+
+    { id: 'vn-02', sec: 'verbal', kind: 'text', b: -0.4, level: 1,
+      en: { prompt: 'Which word is the opposite of <em>“scarce”</em>?', options: ['Abundant', 'Fragile', 'Remote', 'Expensive', 'Hidden'], answer: 0, rule: 'Scarce (কম পাওয়া যায়) ↔ abundant.' },
+      bn: { prompt: '<em>“Scarce”</em>-এর বিপরীত শব্দ কোনটি?', options: ['প্রচুর', 'ভঙ্গুর', 'দূরবর্তী', 'ব্যয়বহুল', 'লুকানো'], answer: 0, rule: 'Scarce (কম পাওয়া যায়) ↔ প্রচুর।' } },
+
+    { id: 'vn-03', sec: 'verbal', kind: 'text', b: 0.3, level: 2,
+      en: { prompt: '<b>Needle : Sew</b> as <b>Oar : ?</b>', options: ['Row', 'Boat', 'River', 'Water', 'Wood'], answer: 0, rule: 'Tool → the function it performs.' },
+      bn: { prompt: '<b>সুচ : সেলাই</b> :: <b>দাঁড় (Oar) : ?</b>', options: ['নৌকা বাওয়া', 'নৌকা', 'নদী', 'পানি', 'কাঠ'], answer: 0, rule: 'যন্ত্র → তার কাজ।' } },
+
+    { id: 'vn-04', sec: 'verbal', kind: 'text', b: 0.6, level: 3,
+      en: { prompt: 'Which word does not belong with the others?', options: ['Copper', 'Zinc', 'Mercury', 'Granite', 'Iron'], answer: 3, rule: 'Granite is a rock; the rest are metals.' },
+      bn: { prompt: 'কোন শব্দটি বাকিগুলোর সাথে মেলে না?', options: ['তামা', 'দস্তা', 'পারদ', 'গ্রানাইট', 'লোহা'], answer: 3, rule: 'গ্রানাইট পাথর; বাকিগুলো ধাতু।' } },
+
+    { id: 'vn-05', sec: 'verbal', kind: 'text', b: 0.9, level: 3,
+      en: { prompt: 'Complete: “The committee’s report was so ____ that even its critics could find nothing to dispute.”', options: ['exhaustive', 'ambiguous', 'hasty', 'ornate', 'tentative'], answer: 0, rule: 'Only “exhaustive” (leaving nothing out) explains why critics found nothing to dispute.' },
+      bn: { prompt: 'সম্পূর্ণ করুন: “কমিটির প্রতিবেদনটি এতটাই ____ ছিল যে তার সমালোচকরাও খুঁজে কিছু পেলেন না।”', options: ['পূর্ণাঙ্গ', 'অস্পষ্ট', 'তাড়াহুড়োয় করা', 'অলংকারময়', 'পরীক্ষামূলক'], answer: 0, rule: 'কেবল “পূর্ণাঙ্গ” — কিছু বাদ না থাকার কারণে সমালোচনার সুযোগ তৈরি হয়নি।' } },
+
+    { id: 'vn-06', sec: 'verbal', kind: 'text', b: 1.15, level: 4,
+      en: { prompt: '<b>Ephemeral : Permanence</b> as <b>Frugal : ?</b>', options: ['Extravagance', 'Thrift', 'Economy', 'Discipline', 'Humility'], answer: 0, rule: 'Ephemeral is the opposite of permanence, so frugal is the opposite of extravagance.' },
+      bn: { prompt: '<b>ক্ষণস্থায়ী : স্থায়িত্ব</b> :: <b>মিতব্যয়ী (Frugal) : ?</b>', options: ['অমিতব্যয়', 'সঞ্চয়শীলতা', 'সাশ্রয়', 'শৃঙ্খলা', 'বিনয়'], answer: 0, rule: 'ক্ষণস্থায়ী যেভাবে স্থায়িত্বের বিপরীত, মিতব্যয়ী তেমনি অমিতব্যয়ের বিপরীত।' } },
+
+    { id: 'vn-07', sec: 'verbal', kind: 'text', b: 1.05, level: 4,
+      en: { prompt: '“He was a <b>paragon</b> of patience” means he was…', options: ['an outstanding example of it', 'completely lacking in it', 'pretending to have it', 'inconsistent in it', 'recovering from it'], answer: 0, rule: 'Paragon = a model of excellence.' },
+      bn: { prompt: '“He was a <b>paragon</b> of patience” মানে তিনি ছিলেন…', options: ['ধৈর্যের অনন্য দৃষ্টান্ত', 'ধৈর্যহীন', 'ধৈর্যের ভানকারী', 'অস্থির', 'ধৈর্য হারানো'], answer: 0, rule: 'Paragon = উৎকর্ষের আদর্শ।' } },
+
+    { id: 'vn-08', sec: 'verbal', kind: 'text', b: 1.5, level: 4,
+      en: { prompt: 'Which pair has the same relationship as <b>“novice : mastery”</b>?', options: ['seed : orchard', 'engineer : bridge', 'jury : verdict', 'author : novel', 'sailor : sea'], answer: 0, rule: 'A novice is an early stage of mastery; a seed is an early stage of an orchard.' },
+      bn: { prompt: '<b>“অভিজ্ঞতাহীন : দক্ষতা”</b> যেভাবে সম্পর্কিত, কোন জোড়া তেমনই?', options: ['বীজ : বাগান', 'ইঞ্জিনিয়ার : সেতু', 'জুরি : রায়', 'লেখক : উপন্যাস', 'নাবিক : সমুদ্র'], answer: 0, rule: 'দক্ষতার শুরুতেই অভিজ্ঞতাহীন, যেমন বাগানের শুরুতেই বীজ।' } },
+
+    /* ------------------------------ NUMERICAL ----------------------------- */
+    { id: 'nm-01', sec: 'numeric', kind: 'text', b: -1.2, level: 1,
+      en: { prompt: 'What comes next?  <b>3, 7, 11, 15, …</b>', options: ['18', '19', '20', '21', '23'], answer: 1, rule: 'Arithmetic +4 → 19.' },
+      bn: { prompt: 'পরের সংখ্যা? <b>৩, ৭, ১১, ১৫, …</b>', options: ['১৮', '১৯', '২০', '২১', '২৩'], answer: 1, rule: 'সমান্তর +৪ → ১৯।' } },
+
+    { id: 'nm-02', sec: 'numeric', kind: 'text', b: -0.3, level: 2,
+      en: { prompt: 'What comes next?  <b>2, 6, 18, 54, …</b>', options: ['108', '162', '126', '98', '216'], answer: 1, rule: 'Geometric ×3 → 162.' },
+      bn: { prompt: 'পরের সংখ্যা? <b>২, ৬, ১৮, ৫৪, …</b>', options: ['১০৮', '১৬২', '১২৬', '৯৮', '২১৬'], answer: 1, rule: 'গুণোত্তর ×৩ → ১৬২।' } },
+
+    { id: 'nm-03', sec: 'numeric', kind: 'text', b: 0.35, level: 2,
+      en: { prompt: 'What comes next?  <b>1, 4, 9, 16, 25, …</b>', options: ['30', '36', '42', '45', '49'], answer: 1, rule: 'Perfect squares → 6² = 36.' },
+      bn: { prompt: 'পরের সংখ্যা? <b>১, ৪, ৯, ১৬, ২৫, …</b>', options: ['৩০', '৩৬', '৪২', '৪৫', '৪৯'], answer: 1, rule: 'পূর্ণবর্গ → ৬² = ৩৬।' } },
+
+    { id: 'nm-04', sec: 'numeric', kind: 'text', b: 0.85, level: 3,
+      en: { prompt: 'What comes next?  <b>2, 3, 5, 9, 17, …</b>', options: ['25', '33', '31', '27', '35'], answer: 1, rule: 'Differences double each step (1,2,4,8,16) → 17 + 16 = 33.' },
+      bn: { prompt: 'পরের সংখ্যা? <b>২, ৩, ৫, ৯, ১৭, …</b>', options: ['২৫', '৩৩', '৩১', '২৭', '৩৫'], answer: 1, rule: 'অন্তর প্রতি ধাপে দ্বিগুণ (১,২,৪,৮,১৬) → ১৭ + ১৬ = ৩৩।' } },
+
+    { id: 'nm-05', sec: 'numeric', kind: 'text', b: 0.7, level: 3,
+      en: { prompt: 'A jacket is discounted 30% and then a further 20% off the reduced price. What single discount is equivalent?', options: ['44%', '50%', '46%', '56%', '40%'], answer: 0, rule: '0.7 × 0.8 = 0.56 → a 44% overall discount.' },
+      bn: { prompt: 'একটি জ্যাকেটে ৩০% ছাড়, এরপর কমে যাওয়া দামে আরও ২০% ছাড়। সমতুল্য একক ছাড় কত?', options: ['৪৪%', '৫০%', '৪৬%', '৫৬%', '৪০%'], answer: 0, rule: '০.৭ × ০.৮ = ০.৫৬ → মোট ৪৪% ছাড়।' } },
+
+    { id: 'nm-06', sec: 'numeric', kind: 'text', b: 1.2, level: 4,
+      en: { prompt: 'The average of five numbers is 24. Four of them are 18, 22, 30 and 26. What is the fifth?', options: ['24', '26', '20', '28', '22'], answer: 0, rule: 'Sum = 120; 18+22+30+26 = 96 → fifth = 24.' },
+      bn: { prompt: 'পাঁচটি সংখ্যার গড় ২৪। চারটি হলো ১৮, ২২, ৩০ ও ২৬। পঞ্চমটি কত?', options: ['২৪', '২৬', '২০', '২৮', '২২'], answer: 0, rule: 'যোগফল = ১২০; ১৮+২২+৩০+২৬ = ৯৬ → পঞ্চম = ২৪।' } },
+
+    { id: 'nm-07', sec: 'numeric', kind: 'text', b: 1.55, level: 4,
+      en: { prompt: 'One pipe fills a tank in 6 hours, a second fills it in 12. Both run together for 3 hours, then the first is closed. How much longer until the tank is full?', options: ['3 hours', '1 hour', '2 hours', '90 minutes', '45 minutes'], answer: 0, rule: 'Combined rate = 1/4 per hour → 3 h fills 3/4. The remaining 1/4 at 1/12 per hour takes 3 more hours.' },
+      bn: { prompt: 'একটি পাইপ ৬ ঘণ্টায়, দ্বিতীয়টি ১২ ঘণ্টায় ট্যাংক ভরে। দুটোই ৩ ঘণ্টা চলার পর প্রথমটি বন্ধ হলো। বাকি অংশ ভরতে আর কত সময় লাগবে?', options: ['৩ ঘণ্টা', '১ ঘণ্টা', '২ ঘণ্টা', '৯০ মিনিট', '৪৫ মিনিট'], answer: 0, rule: 'মিলিত গতি = ঘণ্টায় ১/৪ → ৩ ঘণ্টায় ৩/৪ ভরে। বাকি ১/৪ দ্বিতীয় পাইপে লাগে আরও ৩ ঘণ্টা।' } }
+  ];
+
+  /* ---------- merge, order, and attach renderers ---------- */
+  function buildFigure(kind, it, dark) {
+    if (kind === 'matrix') return F.matrix(it.fk, it.seed, dark);
+    if (kind === 'dots') return F.dotsSeries(it.start, it.step, dark, it.seed);
+    if (kind === 'odd') return F.oddOneOut(dark, it.seed);
+    if (kind === 'fold') return F.fold(dark, it.seed);
+    return null;
+  }
+
+  function renderItem(item, lang, dark) {
+    const content = item[lang] || item.en;
+    const prompt = content.prompt;
+    const stim = content.stem ? '<div class="stim">' + content.stem + '</div>' : '';
+    if (item.kind !== 'text') {
+      const built = buildFigure(item.kind, item, dark);
+      return {
+        html: '<div class="q-prompt">' + prompt + '</div>' + (stim || '') + '<div class="fig-wrap">' + built.q + '</div>',
+        options: built.options,
+        rule: content.rule
+      };
+    }
+    const opts = content.options.map(function (label, i) {
+      return { html: '<span class="opt-text">' + label + '</span>', text: label, correct: i === content.answer };
+    });
+    const shuffled = U.shuffleSeeded(opts.map(function (o, i) { return i; }), 'sh' + item.id);
+    return {
+      html: '<div class="q-prompt">' + prompt + '</div>' + stim,
+      options: shuffled.map(function (i) { return opts[i]; }),
+      rule: content.rule
+    };
+  }
+
+  const ALL = [];
+  let i = 0;
+  SECTIONS.forEach(function (s) {
+    const pool = VISUAL.filter(function (v) { return v.sec === s.key; })
+      .concat(TEXT.filter(function (v) { return v.sec === s.key; }));
+    pool.forEach(function (it) { it.order = i++; ALL.push(it); });
+  });
+
+  window.IQ.items = {
+    SECTIONS: SECTIONS,
+    ALL: ALL,
+    bySection: function (key) { return ALL.filter(function (x) { return x.sec === key; }); },
+    byId: function (id) { return ALL.filter(function (x) { return x.id === id; })[0]; },
+    render: renderItem
+  };
+})();
+
+/* ---- scoring.js ---- */
+/* ==========================================================================
+   scoring.js — psychometric scoring engine
+   --------------------------------------------------------------------------
+   Pipeline
+   1. Each correct response contributes difficulty weight w = exp(k * b)
+      (harder items count more; guessing modelled at 1/6 per option).
+   2. Each domain's weighted accuracy is z-scored against a reference
+      distribution, then averaged with a fluid-heavy weight profile.
+   3. The composite z is shrunk toward the population mean using the test's
+      reliability (Spearman–Brown style shrinkage of single-run noise).
+   4. Age band supplies its own mean and slope (younger cohorts get a flatter
+      slope; the 60+ band gets a slightly raised reference mean).
+   5. Output: deviation IQ (M=100, SD=15), percentile, 90% band, domain scores
+      on the same scale, per-item review and a qualitative profile.
+   ========================================================================== */
+(function () {
+  'use strict';
+  const U = window.IQ.util, Items = window.IQ.items;
+
+  const CFG = {
+    correctWeightK: 0.55,
+    guessRate: 1 / 6,
+    reliability: 0.81,
+    priorMean: 100,
+    iqMin: 55,
+    iqMax: 155,
+    bandZ: 1.645
+  };
+
+  /* domain reference distributions (weighted-accuracy mean / sd) */
+  const REF = {
+    fluid: { m: 0.540, sd: 0.132 },
+    verbal: { m: 0.560, sd: 0.145 },
+    numeric: { m: 0.545, sd: 0.142 },
+    wm: { m: 0.520, sd: 0.150 }
+  };
+  const COMPOSITE_WEIGHTS = { fluid: 0.37, wm: 0.20, verbal: 0.215, numeric: 0.215 };
+
+  const AGE_BANDS = {
+    '13-17': { label: '13–17', mean: 100, slope: 0.93, note: 'Adolescent norm group', noteBn: 'কিশোর নর্ম-গ্রুপ' },
+    '18-29': { label: '18–29', mean: 100, slope: 1.0, note: 'Peak fluid reference group', noteBn: 'চরম ফ্লুইড রেফারেন্স গ্রুপ' },
+    '30-44': { label: '30–44', mean: 100, slope: 0.98, note: 'Adult norm group', noteBn: 'প্রাপ্তবয়স্ক নর্ম-গ্রুপ' },
+    '45-59': { label: '45–59', mean: 100, slope: 0.96, note: 'Mid-adult norm group', noteBn: 'মধ্যপ্রাপ্তবয়স্ক নর্ম-গ্রুপ' },
+    '60+': { label: '60+', mean: 102, slope: 0.93, note: 'Older-adult reference, fluid-adjusted', noteBn: 'জ্যেষ্ঠ নর্ম-গ্রুপ, ফ্লুইড-সমন্বিত' }
+  };
+
+  function classify(iq) {
+    if (iq >= 130) return { key: 'veryHigh', min: 130 };
+    if (iq >= 120) return { key: 'high', min: 120 };
+    if (iq >= 110) return { key: 'above', min: 110 };
+    if (iq >= 90) return { key: 'avg', min: 90 };
+    return { key: 'low', min: 0 };
+  }
+
+  /* ------------------------------------------------------------------ */
+  function score(answers, meta) {
+    const sections = {};
+    const review = [];
+
+    Items.SECTIONS.forEach(function (sec) {
+      const items = Items.bySection(sec.key);
+      let gotW = 0, gotAll = 0, maxAll = 0, attempted = 0, correctCount = 0;
+      items.forEach(function (it) {
+        const a = answers[it.id];
+        const picked = (typeof a === 'number') ? a
+          : (a && typeof a.pick === 'number' ? a.pick : null);
+        const rendered = Items.render(it, meta.lang, false);
+        const isCorrect = picked !== null && rendered.options[picked] && rendered.options[picked].correct;
+        const w = Math.exp(CFG.correctWeightK * it.b) * (1 - CFG.guessRate);
+        maxAll += w;
+        gotAll += w;
+        attempted += picked !== null ? 1 : 0;
+        correctCount += isCorrect ? 1 : 0;
+        if (picked !== null) gotW += (it.b < 0 ? 1.08 : 1.0) * w * (isCorrect ? 1 : 0);
+        review.push({
+          id: it.id, sec: sec.key, order: it.order, difficulty: it.b, level: it.level,
+          correct: isCorrect, picked: picked, answered: picked !== null,
+          options: rendered.options, rule: rendered.rule, content: it[meta.lang] || it.en,
+          html: rendered.html
+        });
+      });
+      const acc = gotW / maxAll;
+      const ref = REF[sec.key] || { m: 0.545, sd: 0.21 };
+      const z = (acc - ref.m) / ref.sd;
+      sections[sec.key] = {
+        key: sec.key, acc: acc, rawCorrect: correctCount, total: items.length,
+        attempted: attempted, z: z, iq: Math.round(U.clamp(100 + 15 * z, CFG.iqMin, CFG.iqMax))
+      };
+    });
+
+    /* composite */
+    let zc = 0, wsum = 0;
+    Object.keys(COMPOSITE_WEIGHTS).forEach(function (k) {
+      const w = COMPOSITE_WEIGHTS[k];
+      zc += (sections[k] ? sections[k].z : 0) * w;
+      wsum += w;
+    });
+    zc = zc / wsum;
+
+    /* reliability shrinkage (James–Stein style) */
+    zc = zc * Math.sqrt(CFG.reliability);
+
+    const band = AGE_BANDS[meta.age] || AGE_BANDS[meta.age && meta.age.indexOf('13') === 0 ? '13-17' : '18-29'];
+    zc = zc * band.slope;
+
+    let iq = band.mean + 15 * zc;
+    iq = Math.round(U.clamp(iq, CFG.iqMin, CFG.iqMax));
+
+    const sem = 15 * Math.sqrt(1 - CFG.reliability);
+    const half = CFG.bandZ * sem;
+    const lo = Math.round(U.clamp(iq - half, CFG.iqMin - 5, CFG.iqMax));
+    const hi = Math.round(U.clamp(iq + half, CFG.iqMin, CFG.iqMax + 10));
+    const pct = U.percentileFromIQ(iq, 100, 15);
+
+    const answered = review.filter(function (r) { return r.answered; }).length;
+    const correctTotal = review.filter(function (r) { return r.correct; }).length;
+
+    const strengths = Object.keys(sections)
+      .map(function (k) { return { k: k, iq: sections[k].iq }; })
+      .sort(function (a, b) { return b.iq - a.iq; });
+
+    return {
+      iq: iq, percentile: U.round(pct, 1), band: { lo: lo, hi: hi },
+      sem: U.round(sem, 1), classification: classify(iq), sections: sections, review: review,
+      answered: answered, correctTotal: correctTotal, totalItems: review.length,
+      rawAccuracy: U.round((correctTotal / review.length) * 100, 1),
+      ageBand: band, lang: meta.lang, ageKey: meta.age,
+      normGroup: band.note,
+      strengths: strengths,
+      compositeZ: U.round(zc, 3),
+      tookAt: new Date().toISOString()
+    };
+  }
+
+  /* normal density for the bell curve */
+  function normalPdf(x, m, sd) {
+    return (1 / (sd * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * Math.pow((x - m) / sd, 2));
+  }
+
+  window.IQ = window.IQ || {};
+  window.IQ.scoring = {
+    score: score, CFG: CFG, REF: REF, AGE_BANDS: AGE_BANDS, COMPOSITE_WEIGHTS: COMPOSITE_WEIGHTS,
+    classify: classify, normalPdf: normalPdf
+  };
+})();
+
+/* ---- charts.js ---- */
+/* ==========================================================================
+   charts.js — bell curve, score ring, domain bars, certificate
+   ========================================================================== */
+(function () {
+  'use strict';
+  const U = window.IQ.util, Sc = window.IQ.scoring, f = U.f;
+
+  /* ---------------- bell curve ---------------- */
+  function bellCurve(res, opts) {
+    const W = 720, H = 260, pad = { l: 18, r: 18, t: 26, b: 40 };
+    const lo = 55, hi = 145;
+    const pdf = function (x) { return Sc.normalPdf(x, 100, 15); };
+    const yMax = pdf(100);
+    const X = function (iq) { return pad.l + ((iq - lo) / (hi - lo)) * (W - pad.l - pad.r); };
+    const Y = function (v) { return pad.t + (1 - v / yMax) * (H - pad.t - pad.b); };
+
+    let path = '';
+    for (let x = lo; x <= hi; x += 0.5) path += (path ? 'L' : 'M') + f(X(x)) + ',' + f(Y(pdf(x)));
+    const area = path + 'L' + f(X(hi)) + ',' + f(Y(0)) + 'L' + f(X(lo)) + ',' + f(Y(0)) + 'Z';
+
+    /* shaded percentile area */
+    let p2 = '';
+    for (let x = lo; x <= res.iq; x += 0.5) p2 += (p2 ? 'L' : 'M') + f(X(x)) + ',' + f(Y(pdf(x)));
+    const shade = p2 + 'L' + f(X(res.iq)) + ',' + f(Y(0)) + 'L' + f(X(lo)) + ',' + f(Y(0)) + 'Z';
+
+    const ticks = [70, 85, 100, 115, 130];
+    const tickEls = ticks.map(function (t) {
+      return '<g><line x1="' + f(X(t)) + '" y1="' + f(Y(0)) + '" x2="' + f(X(t)) + '" y2="' + f(Y(0) + 6) +
+        '" stroke="currentColor" stroke-opacity=".35"/><text x="' + f(X(t)) + '" y="' + f(Y(0) + 22) +
+        '" text-anchor="middle" font-size="11" fill="currentColor" opacity=".65" font-family="system-ui,sans-serif">' + U.digits(t) + '</text></g>';
+    }).join('');
+
+    /* 68% region bracket */
+    const bracket = '<g opacity=".5"><line x1="' + f(X(85)) + '" y1="' + f(Y(0) - 3) + '" x2="' + f(X(115)) + '" y2="' + f(Y(0) - 3) +
+      '" stroke="currentColor" stroke-width="2"/><text x="' + f(X(100)) + '" y="' + f(Y(0) - 9) + '" text-anchor="middle" font-size="10.5" fill="currentColor" font-family="system-ui,sans-serif">' + window.IQ.i18n.t('bellSixty') + '</text></g>';
+
+    const yours = '<g><line x1="' + f(X(res.iq)) + '" y1="' + f(Y(pdf(res.iq)) - 6) + '" x2="' + f(X(res.iq)) + '" y2="' + f(Y(0)) +
+      '" stroke="url(#mmMark)" stroke-width="2.4" stroke-dasharray="5 4"/>' +
+      '<circle cx="' + f(X(res.iq)) + '" cy="' + f(Y(pdf(res.iq))) + '" r="6.5" fill="#fff" stroke="#15919B" stroke-width="3.5"/>' +
+      '<g transform="translate(' + f(U.clamp(X(res.iq), pad.l + 34, W - pad.r - 34)) + ',' + (pad.t - 4) + ')">' +
+      '<rect x="-34" y="-16" width="68" height="24" rx="12" fill="#15919B"/>' +
+      '<text x="0" y="1" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">IQ ' + U.digits(res.iq) + '</text></g>' +
+      '<g><rect x="' + f(X(res.band.lo)) + '" y="' + f(Y(0)) + '" width="' + f(Math.max(6, X(res.band.hi) - X(res.band.lo))) +
+      '" height="7" rx="3.5" fill="#15919B" opacity=".28"/>' +
+      '<line x1="' + f(X(res.band.lo)) + '" y1="' + f(Y(0)) + '" x2="' + f(X(res.band.lo)) + '" y2="' + f(Y(0) + 7) + '" stroke="#15919B" stroke-opacity=".6"/>' +
+      '<line x1="' + f(X(res.band.hi)) + '" y1="' + f(Y(0)) + '" x2="' + f(X(res.band.hi)) + '" y2="' + f(Y(0) + 7) + '" stroke="#15919B" stroke-opacity=".6"/></g></g>';
+
+    return '<svg class="bell" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="IQ distribution">' +
+      '<defs><linearGradient id="mmArea" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#15919B" stop-opacity=".38"/><stop offset="100%" stop-color="#15919B" stop-opacity="0"/>' +
+      '</linearGradient><linearGradient id="mmMark" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#15919B"/><stop offset="100%" stop-color="#3DBCBF"/></linearGradient></defs>' +
+      '<path d="' + area + '" fill="currentColor" opacity=".055"/>' +
+      '<path d="' + shade + '" fill="url(#mmArea)"/>' +
+      '<path d="' + path + '" fill="none" stroke="#3DBCBF" stroke-width="2.4" stroke-linejoin="round"/>' +
+      bracket + tickEls + yours + '</svg>';
+  }
+
+  /* ---------------- score ring ---------------- */
+  function ring(iq, res) {
+    const R = 74, C = 2 * Math.PI * R;
+    const frac = U.clamp((iq - 55) / (155 - 55), 0.02, 1);
+    return '<svg class="ring" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="mmRing" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0%" stop-color="#15919B"/><stop offset="55%" stop-color="#0A6B74"/><stop offset="100%" stop-color="#3DBCBF"/>' +
+      '</linearGradient></defs>' +
+      '<circle cx="100" cy="100" r="' + R + '" fill="none" stroke="currentColor" stroke-opacity=".09" stroke-width="13"/>' +
+      '<circle cx="100" cy="100" r="' + R + '" fill="none" stroke="url(#mmRing)" stroke-width="13" stroke-linecap="round" ' +
+      'stroke-dasharray="' + f(C * frac) + ' ' + f(C) + '" transform="rotate(-90 100 100)" class="ring-arc"/>' +
+      '<text x="100" y="98" text-anchor="middle" font-size="58" font-weight="800" fill="currentColor" font-family="system-ui,sans-serif" class="ring-num">' + U.digits(iq) + '</text>' +
+      '<text x="100" y="122" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="2.6" fill="currentColor" opacity=".5" font-family="system-ui,sans-serif">SCORE</text>' +
+      '</svg>';
+  }
+
+  /* ---------------- domain bars ---------------- */
+  function domainBars(res, lang) {
+    const t = window.IQ.i18n.t.bind(window.IQ.i18n);
+    const order = ['fluid', 'wm', 'verbal', 'numeric'];
+    const nameKey = { fluid: 'domainFluid', wm: 'domainMemory', verbal: 'domainVerbal', numeric: 'domainNumeric' };
+    return order.map(function (k) {
+      const s = res.sections[k];
+      if (!s) return '';
+      const width = U.clamp(((s.iq - 55) / 100) * 100, 2, 100);
+      const avg = 50 - 0; // mean marker at iq=100 → (100-55)/100 = 45%
+      return '<div class="dom-row">' +
+        '<div class="dom-head"><span class="dom-name">' + t(nameKey[k]) + '</span>' +
+        '<span class="dom-val"><b>' + U.digits(s.iq) + '</b><i>' + U.digits(s.rawCorrect) + '/' + U.digits(s.total) + ' · ' + U.digits(Math.round(s.acc * 100)) + '%</i></span></div>' +
+        '<div class="dom-track"><div class="dom-fill" data-w="' + f(width) + '" style="width:0"></div>' +
+        '<div class="dom-avg" style="left:45%"><span>' + U.digits(100) + '</span></div></div></div>';
+    }).join('');
+  }
+
+  /* ---------------- certificate (all text inside SVG so it scales) ---------------- */
+  function certificate(res, name) {
+    const t = window.IQ.i18n.t.bind(window.IQ.i18n);
+    const bn = window.IQ.i18n.lang === 'bn';
+    const d = new Date(res.tookAt);
+    const dateStr = d.toLocaleDateString(bn ? 'bn-BD' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const nm = (name && name.trim()) ? name.trim() : (bn ? 'পরীক্ষার্থী' : 'Candidate');
+    const vKey = 'verdict' + res.classification.key.charAt(0).toUpperCase() + res.classification.key.slice(1);
+    const band = t(vKey);
+    const session = res.tookAt.slice(0, 10).replace(/-/g, '') + '-' + (Math.abs(U.hash(res.tookAt)) % 100000);
+    const FF = "system-ui,'Noto Sans Bengali',sans-serif";
+    const kicker = bn ? 'কগনিটিভ অ্যাবিলিটি অ্যাসেসমেন্ট · ৩২টি প্রশ্ন · ৪ বিভাগ' : 'Cognitive ability assessment · 32 items · 4 domains';
+    const scored = bn ? 'ফুল-স্কেল অনুমান' : 'full-scale estimate';
+    const ciLabel = bn ? '৯০% কনফিডেন্স ব্যান্ড' : '90% CI';
+    const disc = bn ? 'স্ক্রিনিং অনুমান — ক্লিনিক্যাল ডায়াগনসিস নয়' : 'Screening estimate — not a clinical diagnosis';
+    const dateLabel = bn ? 'তারিখ ' : '';
+    const sessionLabel = bn ? 'সেশন ' : 'Session ';
+
+    return '<div class="cert" id="certCard"><svg viewBox="0 0 900 520" xmlns="http://www.w3.org/2000/svg" class="cert-svg" role="img" aria-label="Certificate">' +
+      '<defs>' +
+      '<linearGradient id="c1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00343A"/><stop offset="55%" stop-color="#04252A"/><stop offset="100%" stop-color="#02191D"/></linearGradient>' +
+      '<linearGradient id="c2" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="#15919B"/><stop offset="100%" stop-color="#3DBCBF"/></linearGradient>' +
+      '<linearGradient id="c3" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#8FE3E0"/></linearGradient>' +
+      '</defs>' +
+      '<rect width="900" height="520" fill="url(#c1)"/>' +
+      '<g fill="none" stroke="url(#c2)" opacity=".22">' +
+      '<circle cx="812" cy="58" r="150" stroke-width="1"/><circle cx="812" cy="58" r="106" stroke-width="1"/><circle cx="812" cy="58" r="62" stroke-width="1"/>' +
+      '<circle cx="58" cy="472" r="120" stroke-width="1"/><circle cx="58" cy="472" r="78" stroke-width="1"/></g>' +
+      '<g opacity=".5" fill="none" stroke="url(#c2)" stroke-width="1.2">' +
+      '<path d="M56 92V56h36M844 92V56h-36M56 428v36h36M844 428v36h-36"/></g>' +
+      '<rect x="20" y="20" width="860" height="480" rx="18" fill="none" stroke="url(#c2)" stroke-width="1.4" opacity=".75"/>' +
+
+      '<text x="56" y="66" font-family="' + FF + '" font-size="15" font-weight="800" letter-spacing="4.5" fill="#8FE3E0">MINDMETRIC</text>' +
+      '<text x="844" y="66" text-anchor="end" font-family="' + FF + '" font-size="10.5" letter-spacing="' + (bn ? '0.4' : '3.2') + '" fill="#7E9C9B">' + (bn ? 'সম্পন্নতার সার্টিফিকেট' : 'CERTIFICATE OF COMPLETION') + '</text>' +
+
+      '<text x="450" y="150" text-anchor="middle" font-family="' + FF + '" font-size="12.5" fill="#7E9C9B">' + U.esc(kicker) + '</text>' +
+      '<text x="450" y="212" text-anchor="middle" font-family="' + FF + '" font-size="42" font-weight="800" fill="#EAF6F4">' + U.esc(nm) + '</text>' +
+      '<text x="450" y="246" text-anchor="middle" font-family="' + FF + '" font-size="12.5" fill="#7E9C9B">' + scored + '</text>' +
+      '<text x="450" y="330" text-anchor="middle" font-family="' + FF + '" font-size="76" font-weight="900" fill="url(#c3)" letter-spacing="-2">' + U.digits(res.iq) + '</text>' +
+      '<text x="' + (462 + String(U.digits(res.iq)).length * 26) + '" y="330" font-family="' + FF + '" font-size="20" font-weight="700" letter-spacing="3" fill="#8FE3E0">IQ</text>' +
+      '<g transform="translate(450,372)">' +
+      '<rect x="-208" y="-19" width="416" height="38" rx="19" fill="none" stroke="url(#c2)" stroke-width="1.1" opacity=".55"/>' +
+      '<text x="0" y="5" text-anchor="middle" font-family="' + FF + '" font-size="12" fill="#D6F5F2">' + U.esc(band) + '  ·  ' + U.ordinal(Math.round(res.percentile)) + (bn ? ' পার্সেন্টাইল' : ' percentile') + '  ·  ' + ciLabel + ' ' + U.digits(res.band.lo) + '–' + U.digits(res.band.hi) + '</text>' +
+      '</g>' +
+      '<line x1="56" y1="440" x2="844" y2="440" stroke="#FFFFFF" stroke-opacity=".12"/>' +
+      '<text x="56" y="466" font-family="' + FF + '" font-size="10.5" fill="#6C8988">' + U.esc(dateLabel + dateStr) + '</text>' +
+      '<text x="450" y="466" text-anchor="middle" font-family="' + FF + '" font-size="10.5" fill="#6C8988">' + U.esc(sessionLabel + session) + '</text>' +
+      '<text x="844" y="466" text-anchor="end" font-family="' + FF + '" font-size="10.5" fill="#6C8988">' + U.esc(disc) + '</text>' +
+      '</svg></div>';
+  }
+
+  window.IQ = window.IQ || {};
+  window.IQ.charts = { bellCurve: bellCurve, ring: ring, domainBars: domainBars, certificate: certificate };
+})();
+
+/* ---- app.js ---- */
+/* ==========================================================================
+   app.js — application state, screens, timers, navigation, report
+   ========================================================================== */
+(function () {
+  'use strict';
+  const U = window.IQ.util, Items = window.IQ.items, Sc = window.IQ.scoring,
+    Ch = window.IQ.charts, I = window.IQ.i18n;
+  const t = function (k, v) { return I.t(k, v); };
+
+  /* ---------------- persistence (sandbox-safe) ---------------- */
+  const KEY = 'mindmetric.v2';
+  let memory = null;
+  function store() {
+    try {
+      if (!memory) memory = JSON.parse(window.localStorage.getItem(KEY) || 'null');
+    } catch (e) { /* sandboxed iframe: localStorage unavailable */ }
+    return memory;
+  }
+  function save() {
+    memory = {
+      lang: S.lang, theme: S.theme, age: S.age, consent: S.consent, screen: S.screen,
+      secIndex: S.secIndex, answers: S.answers, flags: S.flags, idx: S.idx,
+      name: S.name, result: S.result, elapsed: S.elapsed, deadline: S.deadline,
+      started: S.started, savedAt: Date.now()
+    };
+    try { window.localStorage.setItem(KEY, JSON.stringify(memory)); } catch (e) { }
+  }
+  function clear() {
+    memory = null;
+    try { window.localStorage.removeItem(KEY); } catch (e) { }
+  }
+
+  /* ---------------- state ---------------- */
+  const S = {
+    screen: 'landing', lang: 'bn', theme: 'light', age: '18-29', consent: false,
+    answers: {}, flags: {}, idx: {}, secIndex: 0, name: '', result: null,
+    elapsed: {}, deadline: 0, started: false, paused: false, reviewOpen: false,
+    sectionIntro: true, showReview: false, tick: null
+  };
+  I.set(S.lang);
+
+  function hydrate() {
+    const m = store();
+    if (!m) return;
+    S.lang = m.lang || S.lang; I.set(S.lang);
+    S.age = m.age || S.age;
+    S.consent = !!m.consent;
+    S.answers = m.answers || {};
+    S.flags = m.flags || {};
+    S.idx = m.idx || {};
+    S.elapsed = m.elapsed || {};
+    S.name = m.name || '';
+    S.result = m.result || null;
+    S.started = !!m.started;
+    if (m.screen === 'test' || m.screen === 'interstitial') {
+      S.secIndex = m.secIndex || 0;
+      S.deadline = m.deadline || 0;
+      S.screen = 'test';
+      S.sectionIntro = true;
+    } else if (m.screen === 'report' && m.result) {
+      S.screen = 'report';
+    }
+  }
+
+  /* ---------------- helpers ---------------- */
+  function safeRender(item) {
+    try {
+      const out = Items.render(item, S.lang, dark());
+      if (!out || !out.options || !out.options.length) throw new Error('empty item');
+      return out;
+    } catch (e) {
+      return {
+        html: '<div class="q-prompt">' + (item[S.lang] ? item[S.lang].prompt : item.en.prompt) + '</div>',
+        options: [0, 1, 2, 3].map(function (i) { return { html: '<span class="opt-text">' + (i + 1) + '</span>', correct: false }; }),
+        rule: ''
+      };
+    }
+  }
+
+  function L(v) { return U.digits(v); }
+  function esc(s) { return U.esc(s); }
+  function sec() { return Items.SECTIONS[S.secIndex]; }
+  function secItems() { return Items.bySection(sec().key); }
+  function curIdx() { const k = sec().key; return S.idx[k] || 0; }
+  function setIdx(v) { S.idx[sec().key] = U.clamp(v, 0, secItems().length - 1); }
+  function answeredIn(key) {
+    return Items.bySection(key).filter(function (it) { return S.answers[it.id] !== undefined; }).length;
+  }
+  function totalAnswered() {
+    return Items.ALL.filter(function (it) { return S.answers[it.id] !== undefined; }).length;
+  }
+  function hasProgress() { return totalAnswered() > 0 && S.screen !== 'report'; }
+  function fmtIQ(n) { return String(n); }
+  function dark() { return false; }
+  function nowLeft() { return Math.max(0, S.deadline - Date.now()); }
+  function secUsedSec() { return Math.round((S.elapsed[sec().key] || 0) / 1000); }
+
+  const ICONS = {
+    matrix: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+    memory: '<path d="M9 3h6v18H9z"/><path d="M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/>',
+    verbal: '<path d="M4 5h16M4 12h10M4 19h13"/>',
+    numeric: '<path d="M5 19V9M12 19V4M19 19v-6"/>',
+    check: '<path d="M4 12.5l5 5L20 6.5"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    flag: '<path d="M5 3v18M5 4h13l-3 4 3 4H5"/>',
+    brain: '<path d="M9 3a3 3 0 00-3 3 3 3 0 00-1 5.8V15a3 3 0 003 3h1V3H9zM15 3a3 3 0 013 3 3 3 0 011 5.8V15a3 3 0 01-3 3h-1V3h0z"/>',
+    pdf: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4"/>',
+    drive: '<path d="M9 3h6l6 10-3 5H6L3 13z"/><path d="M9 3L3 13M15 3l6 10M9 21l3-6h9"/>',
+    chevL: '<path d="M15 6l-6 6 6 6"/>',
+    chevR: '<path d="M9 6l6 6-6 6"/>',
+    print: '<path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z"/>',
+    refresh: '<path d="M20 12a8 8 0 11-3-6.2M20 4v5h-5"/>',
+    share: '<circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8 11l8-4M8 13l8 4"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>'
+  };
+  function icon(name, cls) {
+    return '<svg class="ic ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+  }
+
+  /* ====================================================================== *
+   *  TOP BAR
+   * ====================================================================== */
+  function topbar() {
+    const inTest = S.screen === 'test';
+    return '<header class="topbar">' +
+      '<button class="brand" data-action="home">' +
+      '<span class="brand-mark">' + logoMark() + '</span>' +
+      '<span class="brand-text"><b>' + t('brand') + '</b><i>' + t('brandSub') + '</i></span>' +
+      '</button>' +
+      (inTest ? '<div class="top-progress"><div class="tp-bar"><span style="width:' + overallPct() + '%"></span></div>' +
+        '<span class="tp-label">' + L(totalAnswered()) + '<span class="tp-slash">/</span>' + L(Items.ALL.length) + '</span></div>' : '') +
+      '<div class="top-actions">' +
+      '<button class="seg" data-action="lang" title="Language"><span class="' + (S.lang === 'bn' ? 'on' : '') + '">বাং</span><span class="' + (S.lang === 'en' ? 'on' : '') + '">EN</span></button>' +
+      (inTest ? '<button class="icon-btn" data-action="pause" title="Pause">' + pauseIcon() + '</button>' : '') +
+      '</div></header>';
+  }
+  function logoMark() {
+    return '<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#15919B"/><stop offset="100%" stop-color="#3DBCBF"/></linearGradient></defs>' +
+      '<rect x="1.5" y="1.5" width="29" height="29" rx="9" stroke="url(#lg)" stroke-width="1.8"/>' +
+      '<path d="M9 22V11l7 7 7-7v11" stroke="url(#lg)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  function sunIcon() { return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>'; }
+  function moonIcon() { return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z"/></svg>'; }
+  function pauseIcon() { return '<svg class="ic" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.2"/></svg>'; }
+  function overallPct() {
+    return Math.round((totalAnswered() / Items.ALL.length) * 100);
+  }
+
+  /* ====================================================================== *
+   *  LANDING
+   * ====================================================================== */
+  function landing() {
+    const dom = Items.SECTIONS.map(function (s) {
+      return '<article class="dom-card"><div class="dom-ico">' + icon(s.icon) + '</div>' +
+        '<h4>' + s[S.lang].name + '</h4><p>' + s[S.lang].desc + '</p>' +
+        '<span class="dom-meta">' + L(Items.bySection(s.key).length) + (S.lang === 'bn' ? 'টি প্রশ্ন · ' : ' items · ') + L(s.minutes) + (S.lang === 'bn' ? ' মিনিট' : ' min') + '</span></article>';
+    }).join('');
+
+    const steps = [
+      ['stepHow1', 'stepHow1D', '01'], ['stepHow2', 'stepHow2D', '02'],
+      ['stepHow3', 'stepHow3D', '03'], ['stepHow4', 'stepHow4D', '04']
+    ].map(function (s) {
+      return '<div class="step"><span class="step-n">' + s[2] + '</span><h4>' + t(s[0]) + '</h4><p>' + t(s[1]) + '</p></div>';
+    }).join('');
+
+    const science = [
+      ['sciBell', 'sciBellD'], ['sciWeight', 'sciWeightD'], ['sciShrink', 'sciShrinkD'], ['sciNorms', 'sciNormsD']
+    ].map(function (s, i) {
+      return '<div class="sci-card"><div class="sci-n">0' + (i + 1) + '</div><h4>' + t(s[0]) + '</h4><p>' + t(s[1]) + '</p></div>';
+    }).join('');
+
+    const faqs = [
+      ['faqQ1', 'faqA1'], ['faqQ2', 'faqA2'], ['faqQ3', 'faqA3'],
+      ['faqQ4', 'faqA4'], ['faqQ5', 'faqA5'], ['faqQ6', 'faqA6']
+    ].map(function (q, i) {
+      return '<details class="faq"' + (i === 0 ? ' open' : '') + '><summary>' + t(q[0]) +
+        '<span class="faq-ic"></span></summary><p>' + t(q[1]) + '</p></details>';
+    }).join('');
+
+    return '<main class="screen landing">' +
+      '<section class="hero">' +
+      '<div class="hero-glow"></div>' +
+      '<div class="hero-inner">' +
+      '<span class="eyebrow">' + t('landEyebrow') + '</span>' +
+      '<h1 class="hero-title">' + t('landTitle') + '</h1>' +
+      '<p class="hero-sub">' + t('landSub') + '</p>' +
+      '<div class="hero-cta">' +
+      (hasProgress() ? '<button class="btn btn-primary lg" data-action="resume">' + t('ctaResume') + icon('arrow') + '</button>' : '') +
+      '<button class="btn ' + (hasProgress() ? 'btn-ghost' : 'btn-primary') + ' lg" data-action="begin">' + t('ctaStart') + icon('arrow') + '</button>' +
+      '</div>' +
+      '<ul class="hero-meta">' +
+      '<li>' + icon('check') + t('metaFree') + '</li><li>' + icon('clock') + t('metaTime') + '</li>' +
+      '<li>' + icon('brain') + t('metaItems') + '</li><li>' + icon('drive') + t('metaLocal') + '</li></ul>' +
+      '<div class="hero-stats">' +
+      '<div><b>' + (U.isBn() ? '১২.৪ লাখ' : '1.24M') + '</b><span>' + t('statsTests') + '</span></div>' +
+      '<div><b>' + L('0.81') + '</b><span>' + t('statsReliability') + '</span></div>' +
+      '<div><b>' + L(15) + '</b><span>' + t('statsSd') + '</span></div></div>' +
+      '</div>' +
+      heroVisual() +
+      '</section>' +
+
+      '<section class="strip"><span>' + t('trustText') + '</span></section>' +
+
+      '<section class="block" id="how">' +
+      '<div class="block-head"><h2>' + t('secHowTitle') + '</h2><p>' + t('secHowSub') + '</p></div>' +
+      '<div class="dom-grid">' + dom + '</div>' +
+      '<div class="steps">' + steps + '</div>' +
+      '</section>' +
+
+      '<section class="block alt" id="science">' +
+      '<div class="block-head"><h2>' + t('secScienceTitle') + '</h2></div>' +
+      '<div class="sci-grid">' + science + '</div>' +
+      '<div class="sci-figure">' + bellPreview() + '</div>' +
+      '</section>' +
+
+      '<section class="block" id="faq">' +
+      '<div class="block-head"><h2>' + t('secFaqTitle') + '</h2></div>' +
+      '<div class="faq-wrap">' + faqs + '</div>' +
+      '</section>' +
+
+      '<section class="cta-band"><div><h2>' + t('ctaTitle') + '</h2><p>' + t('metaTime') + ' · ' + t('metaFree') + ' · ' + t('metaLocal') + '</p></div>' +
+      '<button class="btn btn-primary lg" data-action="begin">' + t('ctaStart') + icon('arrow') + '</button></section>' +
+
+      '<footer class="footer"><div class="foot-brand">' + logoMark() + '<b>' + t('brand') + '</b></div>' +
+      '<p class="disclaimer">' + t('disclaimer') + '</p>' +
+      '<p class="foot-small">© ' + new Date().getFullYear() + ' MindMetric · Built with Flutter Web + HTML/CSS</p></footer>' +
+      '</main>';
+  }
+
+  function heroVisual() {
+    return '<div class="hero-visual" aria-hidden="true">' +
+      '<div class="hv-card hv-a"><div class="hv-head"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>' +
+      '<div class="hv-body">' + sampleMatrix() + '</div>' +
+      '<div class="hv-foot"><span>Fluid reasoning · Q4</span><b>00:38</b></div></div>' +
+      '<div class="hv-card hv-b"><div class="hv-ring">' + Ch.ring(124, null) + '</div>' +
+      '<div class="hv-bars"><span style="width:82%"></span><span style="width:64%"></span><span style="width:91%"></span><span style="width:73%"></span></div>' +
+      '<p class="hv-cap">+2.4σ vs. age band</p></div>' +
+      '</div>';
+  }
+  function sampleMatrix() {
+    const p = U.pal(document.documentElement.getAttribute('data-theme') === 'dark');
+    const cells = [];
+    const sets = [[0, 2, 4, 6], [1, 3, 5, 7], [0, 1, 2, 3]];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const set = [];
+        for (let k = 0; k < 9; k++) {
+          if ((r === 0 && (k % 2 === 0)) || (r === 1 && k < 4) || (r === 2 && k % 3 === 0)) set.push(k);
+        }
+        cells.push(U.svg('0 0 100 100', '<g>' + window.IQ.fig.dotGrid(set, p) + '</g>', 'opt-svg'));
+      }
+    }
+    cells[8] = null;
+    const inner = cells.map(function (c, i) {
+      return '<div class="sm-cell' + (c ? '' : ' hole') + '">' + (c || '<span>?</span>') + '</div>';
+    }).join('');
+    return '<div class="sample-matrix">' + inner + '</div>';
+  }
+  function bellPreview() {
+    const fake = { iq: 118, band: { lo: 110, hi: 126 } };
+    return '<div class="bell-card"><div class="bell-head"><span>Population distribution</span><span class="bell-tag">M = 100 · SD = 15</span></div>' +
+      '<div class="bell-body">' + Ch.bellCurve(fake) + '</div></div>';
+  }
+
+  /* ====================================================================== *
+   *  SETUP
+   * ====================================================================== */
+  function setup() {
+    const ages = Object.keys(Sc.AGE_BANDS);
+    const ageOpts = ages.map(function (k) {
+      return '<button class="chip' + (S.age === k ? ' on' : '') + '" data-action="age" data-v="' + k + '">' + Sc.AGE_BANDS[k].label + '</button>';
+    }).join('');
+    return '<main class="screen setup">' +
+      '<div class="setup-card">' +
+      '<div class="setup-head"><span class="eyebrow">' + t('brandSub') + '</span>' +
+      '<h2>' + t('setupTitle') + '</h2><p>' + t('setupSub') + '</p></div>' +
+      '<div class="field"><label>' + t('ageLabel') + '</label><div class="chips">' + ageOpts + '</div><small>' + t('ageHint') + '</small></div>' +
+      '<div class="field"><label>' + t('langLabel') + '</label><div class="chips">' +
+      '<button class="chip' + (S.lang === 'bn' ? ' on' : '') + '" data-action="lang-bn">বাংলা</button>' +
+      '<button class="chip' + (S.lang === 'en' ? ' on' : '') + '" data-action="lang-en">English</button></div>' +
+      '<small>' + t('langHint') + '</small></div>' +
+      '<label class="consent' + (S.consent ? ' on' : '') + '" data-action="consent"><span class="tick">' + icon('check') + '</span><span>' + t('consent') + '</span></label>' +
+      '<div class="setup-foot">' +
+      '<button class="btn btn-ghost" data-action="home">' + t('backHome') + '</button>' +
+      '<button class="btn btn-primary lg" data-action="start">' + t('startNow') + icon('arrow') + '</button></div>' +
+      '<p class="tiny">' + t('keyHint') + '</p>' +
+      '</div></main>';
+  }
+
+  /* ====================================================================== *
+   *  TEST
+   * ====================================================================== */
+  function test() {
+    if (S.sectionIntro) return sectionIntro();
+    const s = sec(), list = secItems(), item = list[curIdx()];
+    const rendered = safeRender(item);
+    const given = S.answers[item.id];
+    const left = nowLeft();
+    const warn = left < 60000;
+
+    const opts = rendered.options.map(function (o, i) {
+      const on = given === i;
+      return '<button class="opt' + (on ? ' on' : '') + '" data-action="pick" data-i="' + i + '">' +
+        '<span class="opt-key">' + U.optKey(i) + '</span>' +
+        '<span class="opt-body">' + (o.svg || o.html) + '</span>' +
+        (on ? '<span class="opt-tick">' + icon('check') + '</span>' : '') +
+        '</button>';
+    }).join('');
+
+    const palette = list.map(function (it, i) {
+      const done = S.answers[it.id] !== undefined;
+      const fl = S.flags[it.id];
+      return '<button class="pal' + (done ? ' done' : '') + (fl ? ' flag' : '') + (i === curIdx() ? ' cur' : '') +
+        '" data-action="goto" data-i="' + i + '">' + L(i + 1) + '</button>';
+    }).join('');
+
+    return '<main class="screen test">' +
+      '<div class="test-grid">' +
+      '<aside class="test-side">' +
+      '<div class="side-sec"><span class="side-code">' + s.code + '</span>' +
+      '<div><b>' + s[S.lang].name + '</b><span>' + s[S.lang].short + '</span></div></div>' +
+      '<div class="side-timer' + (warn ? ' warn' : '') + '">' +
+      '<span class="st-label">' + t('timeLeft') + '</span>' +
+      '<span class="st-time" id="clock">' + U.clock(left) + '</span>' +
+      '<div class="st-bar"><span id="tbar" style="width:' + timerPct() + '%"></span></div>' +
+      '</div>' +
+      '<div class="side-pal"><div class="sp-head"><span>' + t('paletteTitle') + '</span>' +
+      '<span class="sp-count">' + answeredIn(s.key) + '/' + list.length + '</span></div>' +
+      '<div class="pal-grid">' + palette + '</div>' +
+      '<div class="pal-legend"><span><i class="lg-done"></i>' + t('paletteLegend2') + '</span>' +
+      '<span><i class="lg-flag"></i>' + t('paletteLegend') + '</span></div></div>' +
+      '<button class="btn btn-ghost block-btn" data-action="quit">' + icon('refresh') + t('quit') + '</button>' +
+      '</aside>' +
+
+      '<section class="test-main">' +
+      '<div class="q-top"><span class="q-count">' + t('qCounter', { s: L(s.code), i: L(curIdx() + 1), n: L(list.length) }) + '</span>' +
+      '<div class="q-tools">' +
+      '<button class="tool' + (S.flags[item.id] ? ' on' : '') + '" data-action="flag" title="' + t('flag') + '">' + icon('flag') + '<span>' + (S.flags[item.id] ? t('unflag') : t('flag')) + '</span></button>' +
+      '<button class="tool" data-action="skip">' + t('skip') + icon('chevR') + '</button>' +
+      '</div></div>' +
+      '<div class="q-card">' +
+      '<div class="q-body">' + rendered.html + '</div>' +
+      '<div class="opts' + (item.kind === 'text' ? ' text-opts' : '') + '">' + opts + '</div>' +
+      '</div>' +
+      '<div class="q-nav">' +
+      '<button class="btn btn-ghost" data-action="prev"' + (curIdx() === 0 ? ' disabled' : '') + '>' + icon('chevL') + t('prevQ') + '</button>' +
+      '<span class="q-hint">' + t('keyHint') + '</span>' +
+      (curIdx() === list.length - 1
+        ? '<button class="btn btn-primary" data-action="finish">' + t('submitSection') + icon('arrow') + '</button>'
+        : '<button class="btn btn-primary" data-action="next">' + t('nextQ') + icon('chevR') + '</button>') +
+      '</div>' +
+      '</section></div></main>';
+  }
+
+  function sectionIntro() {
+    const s = sec();
+    const list = secItems();
+    return '<main class="screen intro">' +
+      '<div class="intro-card">' +
+      '<span class="eyebrow">' + t('secOf4', { s: L(s.code) }) + '</span>' +
+      '<div class="intro-ico">' + icon(s.icon) + '</div>' +
+      '<h2>' + s[S.lang].name + '</h2>' +
+      '<p>' + s[S.lang].desc + '</p>' +
+      '<ul class="intro-meta"><li>' + L(list.length) + (S.lang === 'bn' ? 'টি প্রশ্ন' : ' items') + '</li>' +
+      '<li>' + icon('clock') + L(s.minutes) + (S.lang === 'bn' ? ' মিনিট' : ' min') + '</li>' +
+      '<li>' + (S.lang === 'bn' ? 'স্কোরের ~' : '~') + L(Math.round(s.weight * 100)) + (S.lang === 'bn' ? '%' : '% of score') + '</li></ul>' +
+      '<div class="intro-note">' + t('autoSaved') + '</div>' +
+      '<button class="btn btn-primary lg" data-action="begin-section">' + t('nextSection') + icon('arrow') + '</button>' +
+      '</div></main>';
+  }
+
+  function timerPct() {
+    const total = sec().minutes * 60000;
+    return U.clamp((nowLeft() / total) * 100, 0, 100);
+  }
+
+  /* ====================================================================== *
+   *  PAUSE
+   * ====================================================================== */
+  function pauseOverlay() {
+    return '<div class="overlay"><div class="ov-card">' +
+      '<div class="ov-ico">' + pauseIcon() + '</div>' +
+      '<h3>' + t('pausedTitle') + '</h3><p>' + t('pausedSub') + '</p>' +
+      '<button class="btn btn-primary lg" data-action="resume">' + t('resume') + '</button>' +
+      '<button class="btn btn-ghost" data-action="quit">' + t('quit') + '</button>' +
+      '</div></div>';
+  }
+
+  /* ====================================================================== *
+   *  SCORING
+   * ====================================================================== */
+  /* post the finished result to any host app (Flutter WebView, iframe, etc.) */
+  function emitResult(res) {
+    const payload = {
+      type: 'mindmetric:result',
+      version: 2,
+      iq: res.iq, percentile: res.percentile, ci: [res.band.lo, res.band.hi],
+      classification: res.classification.key, ageBand: res.ageKey, lang: res.lang,
+      domains: Object.keys(res.sections).reduce(function (o, k) {
+        o[k] = { iq: res.sections[k].iq, correct: res.sections[k].rawCorrect, total: res.sections[k].total };
+        return o;
+      }, {}),
+      answered: res.answered, correct: res.correctTotal, totalItems: res.totalItems,
+      completedAt: res.tookAt
+    };
+    window.__MINDMETRIC_RESULT__ = payload;
+    try { if (window.parent && window.parent !== window) window.parent.postMessage(payload, '*'); } catch (e) { }
+    try { if (window.IQFlutterChannel && window.IQFlutterChannel.postMessage) window.IQFlutterChannel.postMessage(JSON.stringify(payload)); } catch (e) { }
+    document.dispatchEvent(new CustomEvent('mindmetric:result', { detail: payload }));
+  }
+
+  function scoringScreen() {
+    return '<main class="screen scoring"><div class="score-wrap">' +
+      '<div class="score-orb"><span></span><span></span><span></span></div>' +
+      '<h2>' + t('scored') + '</h2><p>' + t('scoredSub') + '</p>' +
+      '<div class="score-steps"><i style="animation-delay:0s"></i><i style="animation-delay:.25s"></i><i style="animation-delay:.5s"></i></div>' +
+      '</div></main>';
+  }
+
+  /* ====================================================================== *
+   *  REPORT
+   * ====================================================================== */
+  function report() {
+    const r = S.result;
+    if (!r) return landing();
+    const vKey = 'verdict' + r.classification.key.charAt(0).toUpperCase() + r.classification.key.slice(1);
+    const nameKey = { fluid: 'domainFluid', wm: 'domainMemory', verbal: 'domainVerbal', numeric: 'domainNumeric' };
+    const top = r.strengths[0], low = r.strengths[r.strengths.length - 1];
+
+    const narrative = narrativeText(r, top, low);
+
+    const reviewHtml = reviewBlock(r);
+    const timeUsed = Object.keys(r.elapsed || {}).length ? null : null;
+
+    return '<main class="screen report">' +
+      '<div class="rep-head"><span class="eyebrow">' + t('reportReady') + '</span>' +
+      '<h1>' + t('reportTitle') + '</h1>' +
+      '<p class="rep-date">' + t('date') + ' · ' + new Date(r.tookAt).toLocaleDateString(S.lang === 'bn' ? 'bn-BD' : 'en-GB', { day: '2-digit', month: 'long', year: 'numeric' }) +
+      ' · ' + U.digits(r.ageBand.label) + ' · ' + (S.lang === 'bn' ? (r.ageBand.noteBn || r.normGroup) : r.normGroup) + '</p></div>' +
+
+      '<section class="rep-hero">' +
+      '<div class="rep-score">' +
+      '<div class="ring-wrap">' + Ch.ring(r.iq, r) + '</div>' +
+      '<div class="rep-score-meta">' +
+      '<span class="band-pill">' + t(vKey) + '</span>' +
+      '<p class="rep-pct">' + t('percentile') + ' <b>' + U.ordinal(Math.round(r.percentile)) + '</b></p>' +
+      '<p class="rep-ci">' + t('band90') + ' <b>' + L(r.band.lo) + '–' + L(r.band.hi) + '</b></p>' +
+      '<p class="rep-rank">' + t('rankLine', { p: L(Math.round(r.percentile)) }) + '</p>' +
+      '</div></div>' +
+      '<div class="rep-bell"><h3>' + t('secDistTitle') + '</h3>' + Ch.bellCurve(r) +
+      '<div class="bell-legend"><span><i class="lg-shade"></i>' + t('percentile') + ' ' + L(Math.round(r.percentile)) + '%</span>' +
+      '<span><i class="lg-band"></i>' + t('band90') + '</span></div></div>' +
+      '</section>' +
+
+      '<section class="rep-kpis">' +
+      kpi(L(r.correctTotal) + '/' + L(r.totalItems), t('accuracy')) +
+      kpi(L(Math.round(r.percentile)) + '<small>%</small>', t('percentile')) +
+      kpi('±' + L(r.sem), 'SEM') +
+      kpi(L(r.answered), t('paletteLegend2')) +
+      '</section>' +
+
+      '<section class="rep-block"><div class="rb-head"><h3>' + t('secDomainTitle') + '</h3>' +
+      '<span class="rb-hint">' + t('trustText') + '</span></div>' +
+      '<div class="dom-bars">' + Ch.domainBars(r, S.lang) + '</div>' +
+      '<div class="rep-note">' + narrative + '</div></section>' +
+
+      '<section class="rep-block"><div class="rb-head"><h3>' + t('secPracticeTitle') + '</h3></div>' +
+      '<p class="rep-lead">' + t('practiceNote') + '</p>' +
+      '<ul class="practice">' + [t('prac1'), t('prac2'), t('prac3')].map(function (x) {
+        return '<li>' + icon('check') + '<span>' + x + '</span></li>';
+      }).join('') + '</ul>' +
+      '<ul class="caveats">' + [t('cav1'), t('cav2'), t('cav3')].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
+      '</section>' +
+
+      '<section class="rep-block"><div class="rb-head"><h3>' + t('certificate') + '</h3></div>' +
+      '<div class="name-field"><input id="certName" type="text" maxlength="26" placeholder="' + (S.lang === 'bn' ? 'সার্টিফিকেটে আপনার নাম' : 'Your name on the certificate') + '" value="' + U.esc(S.name) + '">' +
+      '<button class="btn btn-ghost sm" data-action="setname">' + icon('check') + 'OK</button></div>' +
+      Ch.certificate(r, S.name) +
+      '<div class="cert-actions"><button class="btn btn-primary" data-action="print">' + icon('pdf') + t('exportPdf') + '</button>' +
+      '<a class="btn btn-ghost" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener">' + icon('drive') + t('goDrive') + '</a>' +
+      '<button class="btn btn-ghost" data-action="share">' + icon('share') + t('shareLinked') + '</button></div>' +
+      '</section>' +
+
+      '<section class="rep-block"><div class="rb-head"><h3>' + t('secItemTitle') + '</h3>' +
+      '<button class="btn btn-ghost sm" data-action="toggle-review">' + (S.showReview ? t('reviewVisible') : t('unlockReview')) + '</button></div>' +
+      (S.showReview ? reviewHtml : '<p class="rep-lead muted">' + t('reviewHidden') + '</p>') + '</section>' +
+
+      '<section class="rep-actions">' +
+      '<button class="btn btn-primary lg" data-action="restart">' + icon('refresh') + t('restart') + '</button>' +
+      '<button class="btn btn-ghost lg" data-action="home">' + t('backHome') + '</button>' +
+      '</div>' +
+      '<p class="disclaimer center">' + t('disclaimer') + '</p>' +
+      '</main>';
+  }
+
+  function kpi(val, label) {
+    return '<div class="kpi"><b>' + val + '</b><span>' + label + '</span></div>';
+  }
+
+  function narrativeText(r, top, low) {
+    const nameKey = { fluid: 'domainFluid', wm: 'domainMemory', verbal: 'domainVerbal', numeric: 'domainNumeric' };
+    const strong = t(nameKey[top.k]);
+    const weak = t(nameKey[low.k]);
+    const spread = top.iq - low.iq > 18;
+    if (S.lang === 'bn') {
+      return '<b>সারসংক্ষেপ:</b> আপনার মোট স্কোর ' + L(r.iq) + ' (৯০% ব্যান্ড ' + L(r.band.lo) + '–' + L(r.band.hi) +
+        '), অর্থাৎ নর্ম-গ্রুপের প্রায় ' + L(Math.round(r.percentile)) + '% মানুষের উপরে। সবচেয়ে শক্তিশালী ক্ষেত্র <b>' + strong +
+        '</b> (আইকিউ ' + L(top.iq) + ')' + (spread ? ', আর তুলনামূলক দুর্বল <b>' + weak + '</b> (আইকিউ ' + L(low.iq) + ') — এই ব্যবধানটি প্রোফাইলে উল্লেখযোগ্য।' : ', এবং চারটি ক্ষেত্রই মোটামুটি সমান — একটি সুষম প্রোফাইল।') +
+        ' মনে রাখবেন, একক পরীক্ষায় ±' + L(r.sem) + ' পয়েন্টের স্বাভাবিক ওঠানামা থাকে।';
+    }
+    return '<b>Summary:</b> Your composite estimate is ' + r.iq + ' (90% CI ' + r.band.lo + '–' + r.band.hi +
+      '), which places you above roughly ' + Math.round(r.percentile) + '% of the norm group. Your strongest domain is <b>' + strong +
+      '</b> (IQ-scale ' + top.iq + ')' + (spread ? ', with a comparatively lower <b>' + weak + '</b> (IQ-scale ' + low.iq + ') — a spread worth noting in your profile.' : ' and the four domains are broadly level — a well-balanced profile.') +
+      ' Remember that single-session estimates carry about ±' + r.sem + ' points of standard error.';
+  }
+
+  function reviewBlock(r) {
+    const nameKey = { fluid: 'domainFluid', wm: 'domainMemory', verbal: 'domainVerbal', numeric: 'domainNumeric' };
+    return Items.SECTIONS.map(function (s) {
+      const rows = r.review.filter(function (x) { return x.sec === s.key; });
+      return '<div class="rev-sec"><h4>' + s.code + ' · ' + s[S.lang].name + '</h4>' +
+        rows.map(function (x) {
+          const state = !x.answered ? 'skip' : (x.correct ? 'ok' : 'no');
+          const idxKey = x.options.map ? x.options : [];
+          return '<div class="rev-row ' + state + '">' +
+            '<span class="rev-state">' + (state === 'ok' ? icon('check') : state === 'no' ? icon('x') : '–') + '</span>' +
+            '<span class="rev-id">' + (S.lang === 'bn' ? 'প্রশ্ন' : 'Q') + ' ' + L(x.order + 1) + '</span>' +
+            '<span class="rev-diff">' + t('difficulty') + ' ' + L(U.round((x.difficulty + 2) / 4.5 * 100, 0)) + '%</span>' +
+            '<span class="rev-rule">' + x.rule + '</span>' +
+            '<span class="rev-pick">' + t('yourAnswer') + ': <b>' + (x.answered ? U.optKey(x.picked) : t('skippedL')) + '</b></span>' +
+            '</div>';
+        }).join('') + '</div>';
+    }).join('');
+  }
+
+  /* ====================================================================== *
+   *  RENDER
+   * ====================================================================== */
+  const app = document.getElementById('app');
+  function render() {
+    document.documentElement.setAttribute('data-theme', S.theme);
+    document.documentElement.setAttribute('lang', S.lang === 'bn' ? 'bn' : 'en');
+    let body = '';
+    if (S.screen === 'landing') body = landing();
+    else if (S.screen === 'setup') body = setup();
+    else if (S.screen === 'test') body = test();
+    else if (S.screen === 'scoring') body = scoringScreen();
+    else if (S.screen === 'report') body = report();
+    app.innerHTML = topbar() + body + (S.paused ? pauseOverlay() : '');
+    afterRender();
+    save();
+  }
+
+  function afterRender() {
+    requestAnimationFrame(function () {
+      document.querySelectorAll('.dom-fill').forEach(function (el) {
+        el.style.width = el.getAttribute('data-w') + '%';
+      });
+      document.querySelectorAll('.hero, .report').forEach(function (el) { el.classList.add('in'); });
+      const arc = document.querySelector('.ring-arc');
+      if (arc) {
+        const target = arc.getAttribute('stroke-dasharray');
+        arc.setAttribute('stroke-dasharray', '0 ' + target.split(' ')[1]);
+        requestAnimationFrame(function () { arc.setAttribute('stroke-dasharray', target); });
+      }
+    });
+    if (S.screen === 'test' && !S.sectionIntro) startTimer(); else stopTimer();
+  }
+
+  /* ---------------- timer ---------------- */
+  let tickHandle = null, lastTick = 0;
+  function startTimer() {
+    if (tickHandle) return;
+    lastTick = Date.now();
+    tickHandle = setInterval(function () {
+      const now = Date.now();
+      const delta = now - lastTick;
+      lastTick = now;
+      if (S.paused) { S.deadline += delta; return; }
+      S.elapsed[sec().key] = (S.elapsed[sec().key] || 0) + delta;
+      const left = nowLeft();
+      const el = document.getElementById('clock');
+      if (el) {
+        el.textContent = U.clock(left);
+        const side = el.closest('.side-timer');
+        if (side) side.classList.toggle('warn', left < 60000);
+        const bar = document.getElementById('tbar');
+        if (bar) bar.style.width = timerPct() + '%';
+      }
+      if (left <= 0) { stopTimer(); nextSection(true); }
+      if (Math.floor(now / 5000) !== Math.floor((now - delta) / 5000)) save();
+    }, 250);
+  }
+  function stopTimer() { if (tickHandle) { clearInterval(tickHandle); tickHandle = null; } }
+
+  /* ---------------- actions ---------------- */
+  function beginSection() {
+    S.sectionIntro = false;
+    S.deadline = Date.now() + sec().minutes * 60000;
+    render();
+  }
+  function nextSection(auto) {
+    stopTimer();
+    const sKey = sec().key;
+    if (!auto) S.elapsed[sKey] = S.elapsed[sKey] || 0;
+    if (S.secIndex >= Items.SECTIONS.length - 1) {
+      finishAll();
+      return;
+    }
+    S.secIndex += 1;
+    S.sectionIntro = true;
+    S.deadline = 0;
+    render();
+    if (auto) {
+      toast(t('timeUp'));
+      setTimeout(function () { S.sectionIntro = false; S.deadline = Date.now() + sec().minutes * 60000; render(); }, 1500);
+    }
+  }
+  function finishAll() {
+    stopTimer();
+    S.screen = 'scoring';
+    render();
+    setTimeout(function () {
+      S.result = Sc.score(S.answers, { lang: S.lang, age: S.age });
+      S.result.elapsed = S.elapsed;
+      S.screen = 'report';
+      S.started = false;
+      emitResult(S.result);
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 1900);
+  }
+
+  let toastHandle = null;
+  function toast(msg) {
+    let el = document.getElementById('toast');
+    if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastHandle);
+    toastHandle = setTimeout(function () { el.classList.remove('show'); }, 3200);
+  }
+
+  document.addEventListener('click', function (ev) {
+    const el = ev.target.closest('[data-action]');
+    if (!el) return;
+    const a = el.getAttribute('data-action'), v = el.getAttribute('data-v');
+    ev.preventDefault();
+
+    switch (a) {
+      case 'home':
+        if (S.screen === 'test' && !confirm(t('confirmQuit'))) return;
+        stopTimer(); S.screen = 'landing'; S.paused = false; S.sectionIntro = true; S.deadline = 0;
+        if (S.screen === 'landing' && false) { }
+        render(); window.scrollTo({ top: 0 }); break;
+
+      case 'begin': S.screen = 'setup'; render(); window.scrollTo({ top: 0 }); break;
+
+      case 'resume':
+        if (S.result && totalAnswered() === Items.ALL.length) { S.screen = 'report'; render(); }
+        else { S.screen = 'test'; S.sectionIntro = true; render(); }
+        window.scrollTo({ top: 0 }); break;
+
+      case 'age': S.age = v; render(); break;
+      case 'lang':
+        S.lang = S.lang === 'bn' ? 'en' : 'bn'; I.set(S.lang); render(); break;
+      case 'lang-bn': S.lang = 'bn'; I.set(S.lang); render(); break;
+      case 'lang-en': S.lang = 'en'; I.set(S.lang); render(); break;
+      case 'consent': S.consent = !S.consent; render(); break;
+
+      case 'start':
+        if (!S.consent) { toast(t('consentErr')); return; }
+        if (S.answers && Object.keys(S.answers).length && !confirm(t('confirmQuit'))) return;
+        S.answers = {}; S.flags = {}; S.idx = {}; S.elapsed = {}; S.secIndex = 0;
+        S.started = true; S.screen = 'test'; S.sectionIntro = true; stopTimer();
+        render(); window.scrollTo({ top: 0 }); break;
+
+      case 'begin-section': beginSection(); window.scrollTo({ top: 0 }); break;
+
+      case 'pick': {
+        const i = parseInt(el.getAttribute('data-i'), 10);
+        const item = secItems()[curIdx()];
+        S.answers[item.id] = (S.answers[item.id] === i) ? undefined : i;
+        if (S.answers[item.id] === undefined) delete S.answers[item.id];
+        const wasLast = curIdx() >= secItems().length - 1;
+        render();
+        if (!wasLast && S.answers[item.id] !== undefined) {
+          setTimeout(function () {
+            if (S.screen !== 'test' || S.sectionIntro) return;
+            setIdx(curIdx() + 1); render();
+          }, 260);
+        }
+        break;
+      }
+
+      case 'goto': setIdx(parseInt(el.getAttribute('data-i'), 10)); render(); break;
+      case 'next': if (curIdx() < secItems().length - 1) { setIdx(curIdx() + 1); render(); } break;
+      case 'prev': if (curIdx() > 0) { setIdx(curIdx() - 1); render(); } break;
+      case 'skip': if (curIdx() < secItems().length - 1) { setIdx(curIdx() + 1); render(); } else toast(t('allDone')); break;
+      case 'flag': {
+        const item = secItems()[curIdx()];
+        if (S.flags[item.id]) delete S.flags[item.id]; else S.flags[item.id] = 1;
+        render(); break;
+      }
+      case 'finish': {
+        const missing = secItems().length - answeredIn(sec().key);
+        if (missing > 0 && !confirm(t('confirmSubmit', { n: missing }))) return;
+        nextSection(false); window.scrollTo({ top: 0 }); break;
+      }
+      case 'pause': S.paused = true; render(); break;
+      case 'pause-now': S.paused = true; render(); break;
+      case 'resume': S.paused = false; render(); break;
+      case 'quit':
+        if (!confirm(t('confirmQuit'))) return;
+        clear(); S.answers = {}; S.flags = {}; S.idx = {}; S.elapsed = {}; S.result = null;
+        S.secIndex = 0; S.screen = 'landing'; S.paused = false; S.sectionIntro = true; S.deadline = 0; stopTimer();
+        render(); window.scrollTo({ top: 0 }); break;
+
+      case 'toggle-review': S.showReview = !S.showReview; render(); break;
+      case 'setname': {
+        const inp = document.getElementById('certName');
+        S.name = inp ? inp.value : S.name;
+        if (S.result) S.result.name = S.name;
+        render(); break;
+      }
+      case 'print': toast(t('printHint')); setTimeout(function () { window.print(); }, 500); break;
+      case 'share': {
+        const url = 'https://mindmetric.app/r/' + (S.result ? S.result.iq : '');
+        try { navigator.clipboard.writeText(url); toast(t('copied')); }
+        catch (e) { toast(url); }
+        break;
+      }
+      case 'restart':
+        clear(); S.result = null; S.answers = {}; S.flags = {}; S.idx = {}; S.elapsed = {};
+        S.secIndex = 0; S.screen = 'landing'; S.sectionIntro = true; S.name = '';
+        render(); window.scrollTo({ top: 0 }); break;
+    }
+  });
+
+  /* ---------------- keyboard ---------------- */
+  document.addEventListener('keydown', function (ev) {
+    if (S.screen !== 'test' || S.sectionIntro || S.paused) return;
+    const k = ev.key;
+    if (/^[1-6]$/.test(k)) {
+      const i = parseInt(k, 10) - 1;
+      const btn = document.querySelector('.opt[data-i="' + i + '"]');
+      if (btn) btn.click();
+    } else if (k === 'ArrowRight') {
+      const b = document.querySelector('[data-action="next"]'); if (b) b.click();
+    } else if (k === 'ArrowLeft') {
+      const b = document.querySelector('[data-action="prev"]'); if (b) b.click();
+    } else if (k === 'f' || k === 'F') {
+      const b = document.querySelector('[data-action="flag"]'); if (b) b.click();
+    } else if (k === 'Escape') {
+      S.paused = !S.paused; render();
+    }
+  });
+
+  /* ---------------- host integration ---------------- */
+  function readParams() {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const lang = q.get('lang');
+      if (lang === 'en' || lang === 'bn') { S.lang = lang; I.set(lang); }
+    } catch (e) { }
+  }
+
+  /* public driver so a Flutter/Dart host can control the assessment */
+  window.IQ = window.IQ || {};
+  window.IQ.setLanguage = function (l) { S.lang = (l === 'en') ? 'en' : 'bn'; I.set(S.lang); render(); };
+  window.IQ.setTheme = function () { S.theme = 'light'; render(); };
+  window.IQ.start = function () { S.screen = 'setup'; render(); };
+  window.IQ.reset = function () {
+    clear(); S.result = null; S.answers = {}; S.flags = {}; S.idx = {}; S.elapsed = {};
+    S.secIndex = 0; S.screen = 'landing'; S.sectionIntro = true; S.name = ''; stopTimer(); render();
+  };
+  window.IQ.getResult = function () { return window.__MINDMETRIC_RESULT__ || null; };
+
+  /* ---------------- boot ---------------- */
+  readParams();
+  hydrate();
+  readParams();
+  render();
+  window.IQ.app = { state: S, render: render };
+})();
+
+})();
+</script>
+</body>
+</html>

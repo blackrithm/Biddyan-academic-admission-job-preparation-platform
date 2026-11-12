@@ -293,7 +293,13 @@ class _ExamBatchDetailScreenState extends ConsumerState<ExamBatchDetailScreen> {
   Future<void> _autoEnrollWhenLoaded() async {
     try {
       final batch = await _details;
-      if (batch['is_enrolled'] != true && mounted) await _enroll();
+      if (batch['is_enrolled'] == true || !mounted) return;
+      final price = double.tryParse(batch['price']?.toString() ?? '') ?? 0;
+      if (price > 0) {
+        await _payNow();
+      } else {
+        await _enroll();
+      }
     } catch (_) {}
   }
 
@@ -307,6 +313,7 @@ class _ExamBatchDetailScreenState extends ConsumerState<ExamBatchDetailScreen> {
     setState(() => _enrolling = true);
     try {
       await ExamService(apiClient).enrollInBatch(widget.batchId);
+      if (!mounted) return;
       setState(
           () => _details = ExamService(apiClient).batchDetails(widget.batchId));
     } catch (error) {
@@ -328,6 +335,10 @@ class _ExamBatchDetailScreenState extends ConsumerState<ExamBatchDetailScreen> {
       return;
     }
     await context.push('/exam-batches/${widget.batchId}/pay');
+    if (mounted) {
+      setState(
+          () => _details = ExamService(apiClient).batchDetails(widget.batchId));
+    }
   }
 
   @override
@@ -530,7 +541,7 @@ class _AdminExamBatchesScreenState extends State<AdminExamBatchesScreen> {
   void _load() {
     _orderedBatches = null;
     _batches = ExamService(apiClient).batchList();
-    _exams = ExamService(apiClient).list();
+    _exams = ExamService(apiClient).list(useMockDataOnError: false);
     _topics = TopicService(apiClient).getTree();
   }
 
@@ -642,6 +653,22 @@ class _AdminExamBatchesScreenState extends State<AdminExamBatchesScreen> {
                   builder: (context, examSnapshot) {
                     if (examSnapshot.connectionState != ConnectionState.done) {
                       return const Center(child: CircularProgressIndicator());
+                    }
+                    if (examSnapshot.hasError) {
+                      return Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('পরীক্ষার তালিকা লোড করা যায়নি।'),
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              onPressed: () => setState(_load),
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('আবার চেষ্টা করুন'),
+                            ),
+                          ],
+                        ),
+                      );
                     }
                     final examTypes = _batchFilterTypes(
                       topicSnapshot.data ?? const [],

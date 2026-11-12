@@ -18,6 +18,7 @@ TypeScript/Express API, PostgreSQL persistence, and Redis-powered leaderboards.
 - Read-only answer review with colored correct and incorrect options
 - Hierarchical topic management
 - Admin question creation
+- Admin Book Maker for publishing multi-page books, notes, and slides with database MCQs and PDF export
 - PostgreSQL-backed exam and question APIs
 - Redis-backed real-time leaderboards
 
@@ -59,10 +60,16 @@ npm run build
 npm start
 ```
 
-The API listens on port `5000` by default.
-For an existing database, apply `devops/migrate-exam-batch-payments.sql` before
-starting the updated API. Mobile-wallet submissions remain pending until an
-admin verifies and approves them.
+The API listens on port `5000` by default. For an existing database, apply
+`devops/migrate-publications.sql`, `devops/migrate-exam-batch-payments.sql`,
+`devops/migrate-book-documents.sql`,
+`devops/migrate-viva-interviews.sql`, `devops/migrate-map-questions.sql`,
+`devops/migrate-learning-content.sql`, `devops/migrate-knowledge-booster-content.sql`,
+`devops/migrate-topic-videos.sql`, and `devops/migrate-bookmarks.sql` before
+starting the updated API.
+The last migration also imports the existing Vocabulary, English Booster, and
+Translation starter entries into Admin-managed content.
+Mobile-wallet submissions remain pending until an admin verifies and approves them.
 
 ## Run the full stack with Docker
 

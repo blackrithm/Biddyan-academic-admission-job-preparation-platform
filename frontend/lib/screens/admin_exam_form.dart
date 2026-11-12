@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../models/models.dart';
@@ -24,7 +27,7 @@ class _AdminExamFormState extends State<AdminExamForm> {
   final _passMark = TextEditingController(text: '20');
   final _negative = TextEditingController(text: '0.25');
   final _duration = TextEditingController(text: '60');
-  final _questionSearch = TextEditingController();
+  final _bulkJson = TextEditingController();
   String? _topicId;
   String? _subtopicFilterId;
   String _searchQuery = '';
@@ -32,6 +35,8 @@ class _AdminExamFormState extends State<AdminExamForm> {
   DateTime? _endsAt;
   bool _isLive = false;
   bool _loadingQuestions = false;
+  bool _bulkUploading = false;
+  bool _bulkQuestionsReady = false;
   bool _saving = false;
   String? _error;
   String? _success;
@@ -45,7 +50,7 @@ class _AdminExamFormState extends State<AdminExamForm> {
     _passMark.dispose();
     _negative.dispose();
     _duration.dispose();
-    _questionSearch.dispose();
+    _bulkJson.dispose();
     super.dispose();
   }
 
@@ -63,9 +68,11 @@ class _AdminExamFormState extends State<AdminExamForm> {
     final uniqueTopics = <String, TopicNode>{
       for (final topic in flatTopics) topic.id: topic,
     }.values.toList();
-    final selectedTopicId = uniqueTopics.any((topic) => topic.id == _topicId)
-        ? _topicId
-        : null;
+    final selectedTopicId =
+        uniqueTopics.any((topic) => topic.id == _topicId) ? _topicId : null;
+    final selectedTopic = selectedTopicId == null
+        ? null
+        : uniqueTopics.firstWhere((topic) => topic.id == selectedTopicId);
     final selectedTopicIds = selectedTopicId == null
         ? <String>{}
         : _descendantTopicIds(widget.topics, selectedTopicId);
@@ -74,10 +81,10 @@ class _AdminExamFormState extends State<AdminExamForm> {
         : _collectSubtopics(widget.topics, selectedTopicId);
     final filteredQuestions = _questions.where((question) {
       final matchesTopic = selectedTopicIds.contains(question.topicId);
-      final matchesSubtopic = _subtopicFilterId == null ||
-          question.topicId == _subtopicFilterId;
+      final matchesSubtopic =
+          _subtopicFilterId == null || question.topicId == _subtopicFilterId;
       final haystack = '${question.questionText} ${question.topicName ?? ''} '
-          '${question.examType ?? ''} ${question.questionSet ?? ''}'
+              '${question.examType ?? ''} ${question.questionSet ?? ''}'
           .toLowerCase();
       final matchesSearch =
           _searchQuery.isEmpty || haystack.contains(_searchQuery);
@@ -102,59 +109,40 @@ class _AdminExamFormState extends State<AdminExamForm> {
                   decoration: const InputDecoration(labelText: 'পরীক্ষার নাম'),
                 ),
                 const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: selectedTopicId,
-                  decoration: const InputDecoration(labelText: 'বিষয় / টপিক'),
-                  items: [
-                    for (final topic in uniqueTopics)
-                      DropdownMenuItem(
-                          value: topic.id, child: Text(topic.name)),
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      _topicId = value;
-                      _subtopicFilterId = value;
-                      _searchQuery = '';
-                      _questionSearch.clear();
-                      _selected.clear();
-                    });
-                    _loadQuestions(value);
-                  },
-                ),
-                if (selectedTopicId != null && subtopics.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  const Text('Quick subtopic filter',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('সব'),
-                        selected: _subtopicFilterId == selectedTopicId,
-                        onSelected: (_) => setState(() => _subtopicFilterId = selectedTopicId),
-                      ),
-                      for (final subtopic in subtopics)
-                        ChoiceChip(
-                          label: Text(subtopic.name),
-                          selected: _subtopicFilterId == subtopic.id,
-                          onSelected: (_) => setState(() => _subtopicFilterId = subtopic.id),
-                        ),
-                    ],
-                  ),
-                ],
-                if (selectedTopicId != null) ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _questionSearch,
-                    onChanged: (value) => setState(() => _searchQuery = value.trim().toLowerCase()),
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: _pickTopic,
+                  child: InputDecorator(
+                    isEmpty: selectedTopic == null,
                     decoration: const InputDecoration(
-                      labelText: 'MCQ খুঁজুন',
-                      prefixIcon: Icon(Icons.search),
+                      labelText: 'বিষয় / টপিক',
+                      suffixIcon: Icon(Icons.unfold_more),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            selectedTopic?.name ?? 'বিষয় বেছে নিন',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: selectedTopic == null
+                                  ? Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        if (selectedTopic != null) ...[
+                          const SizedBox(width: 8),
+                          _TopicTypeBadge(
+                              questionType: selectedTopic.questionType),
+                        ],
+                      ],
                     ),
                   ),
-                ],
+                ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -200,6 +188,84 @@ class _AdminExamFormState extends State<AdminExamForm> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Text(
+                  'Bulk ${selectedTopic?.questionType == 'written' ? 'Written' : 'MCQ'} প্রশ্ন Upload',
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  selectedTopic == null
+                      ? 'প্রথমে বিষয় / টপিক নির্বাচন করুন।'
+                      : selectedTopic.questionType == 'written'
+                          ? 'JSON থেকে Written / CQ প্রশ্ন এই topic-এর question bank-এ যোগ হবে।'
+                          : 'JSON থেকে MCQ যোগ হবে এবং এই পরীক্ষার জন্য স্বয়ংক্রিয়ভাবে নির্বাচিত হবে।',
+                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+                if (selectedTopic != null) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _bulkJson,
+                    minLines: 4,
+                    maxLines: 8,
+                    decoration: InputDecoration(
+                      labelText: selectedTopic.questionType == 'written'
+                          ? 'Written / CQ JSON'
+                          : 'MCQ JSON',
+                      hintText: selectedTopic.questionType == 'written'
+                          ? '{"format":"cq","stimulus":"...","questions":[{"question_text":"...","model_answer":"...","marks":5}]}'
+                          : '[{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"A"}]',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _bulkUploading ? null : _pickBulkJson,
+                        icon: const Icon(Icons.file_open_outlined),
+                        label: const Text('JSON ফাইল নির্বাচন'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: _bulkUploading ? null : _uploadBulk,
+                        icon: _bulkUploading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.upload_file),
+                        label: Text(
+                          _bulkUploading
+                              ? 'Upload হচ্ছে...'
+                              : 'Bulk upload করুন',
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_bulkQuestionsReady) ...[
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: _saving || _selected.isEmpty ? null : _save,
+                      icon: const Icon(Icons.add_task),
+                      label: const Text('সরাসরি পরীক্ষা তৈরি করুন'),
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Row(
                   children: [
                     const Expanded(
@@ -210,6 +276,130 @@ class _AdminExamFormState extends State<AdminExamForm> {
                     Text('${_selected.length} selected'),
                   ],
                 ),
+                if (selectedTopicId != null && subtopics.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _subtopicFilterId ?? selectedTopicId,
+                    decoration: const InputDecoration(
+                      labelText: 'Subtopic filter',
+                      prefixIcon: Icon(Icons.filter_list),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: selectedTopicId,
+                        child: const Text('সব subtopic'),
+                      ),
+                      for (final subtopic in subtopics)
+                        DropdownMenuItem(
+                          value: subtopic.id,
+                          child: Text(
+                            subtopic.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => _subtopicFilterId = value);
+                      }
+                    },
+                  ),
+                ],
+                if (selectedTopicId != null) ...[
+                  const SizedBox(height: 10),
+                  Autocomplete<Question>(
+                    key: ValueKey('question-explorer-$selectedTopicId'),
+                    displayStringForOption: (question) => question.questionText,
+                    optionsBuilder: (value) {
+                      final query = value.text.trim().toLowerCase();
+                      return _questions.where((question) {
+                        if (!selectedTopicIds.contains(question.topicId) ||
+                            (_subtopicFilterId != null &&
+                                question.topicId != _subtopicFilterId)) {
+                          return false;
+                        }
+                        final searchableText = [
+                          question.questionText,
+                          question.topicName ?? '',
+                          question.examType ?? '',
+                          question.questionSet ?? '',
+                          question.difficultyLevel,
+                          ...question.previousYears,
+                        ].join(' ').toLowerCase();
+                        return query.isEmpty || searchableText.contains(query);
+                      }).take(50);
+                    },
+                    onSelected: (question) => setState(() {
+                      if (!_selected.add(question.id)) {
+                        _selected.remove(question.id);
+                      }
+                    }),
+                    fieldViewBuilder:
+                        (context, controller, focusNode, onFieldSubmitted) =>
+                            TextField(
+                      controller: controller,
+                      focusNode: focusNode,
+                      onChanged: (value) => setState(
+                          () => _searchQuery = value.trim().toLowerCase()),
+                      decoration: const InputDecoration(
+                        labelText: 'MCQ খুঁজুন ও dropdown থেকে নির্বাচন করুন',
+                        hintText: 'প্রশ্ন, সেট, exam type বা বছর লিখুন',
+                        prefixIcon: Icon(Icons.search),
+                      ),
+                    ),
+                    optionsViewBuilder: (context, onSelected, options) =>
+                        Align(
+                      alignment: Alignment.topLeft,
+                      child: Material(
+                        elevation: 6,
+                        borderRadius: BorderRadius.circular(12),
+                        clipBehavior: Clip.antiAlias,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 320),
+                          child: ListView.builder(
+                            padding: EdgeInsets.zero,
+                            shrinkWrap: true,
+                            itemCount: options.length,
+                            itemBuilder: (context, index) {
+                              final question = options.elementAt(index);
+                              final isSelected =
+                                  _selected.contains(question.id);
+                              final metadata = [
+                                question.difficultyLevel,
+                                if (question.examType?.isNotEmpty ?? false)
+                                  question.examType!,
+                                if (question.questionSet?.isNotEmpty ?? false)
+                                  question.questionSet!,
+                                ...question.previousYears,
+                              ].join(' • ');
+                              return ListTile(
+                                dense: true,
+                                title: Text(
+                                  question.questionText,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: metadata.isEmpty
+                                    ? null
+                                    : Text(
+                                        metadata,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                trailing: Icon(
+                                  isSelected
+                                      ? Icons.check_circle
+                                      : Icons.add_circle_outline,
+                                ),
+                                onTap: () => onSelected(question),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 if (_loadingQuestions)
                   const Center(child: CircularProgressIndicator())
@@ -268,6 +458,188 @@ class _AdminExamFormState extends State<AdminExamForm> {
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(labelText: label),
       );
+
+  Future<void> _pickTopic() async {
+    final topicId = await showDialog<String>(
+      context: context,
+      builder: (context) => _TopicPickerDialog(
+        topics: widget.topics,
+        selectedTopicId: _topicId,
+      ),
+    );
+    if (topicId == null || !mounted) return;
+    setState(() {
+      _topicId = topicId;
+      _subtopicFilterId = topicId;
+      _bulkQuestionsReady = false;
+      _searchQuery = '';
+      _selected.clear();
+      _questions = [];
+    });
+    _loadQuestions(topicId);
+  }
+
+  Future<void> _pickBulkJson() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty || !mounted) return;
+      final bytes = result.files.single.bytes;
+      if (bytes == null) throw const FormatException('JSON ফাইলটি পড়া যায়নি');
+      setState(() {
+        _bulkJson.text = utf8.decode(bytes);
+        _error = null;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = 'JSON ফাইল পড়া যায়নি: $error');
+    }
+  }
+
+  Future<void> _uploadBulk() async {
+    if (_bulkUploading) return;
+    final topic = _flatten(widget.topics)
+        .where((item) => item.id == _topicId)
+        .firstOrNull;
+    if (topic == null) {
+      setState(() => _error = 'প্রথমে বিষয় / টপিক নির্বাচন করুন');
+      return;
+    }
+
+    setState(() {
+      _bulkUploading = true;
+      _bulkQuestionsReady = false;
+      _error = null;
+      _success = null;
+    });
+    try {
+      final decoded = jsonDecode(_bulkJson.text);
+      if (topic.questionType == 'written') {
+        final rawSets = _writtenSetsFromJson(decoded);
+        var questionCount = 0;
+        for (final set in rawSets) {
+          final rawQuestions = set['questions'];
+          if (rawQuestions is! List ||
+              rawQuestions.isEmpty ||
+              rawQuestions.length > 500) {
+            throw const FormatException(
+                'প্রতি Written set-এ ১ থেকে ৫০০টি প্রশ্ন দিন');
+          }
+          final questions = rawQuestions.map((item) {
+            if (item is! Map) {
+              throw const FormatException('প্রতিটি প্রশ্ন JSON object হতে হবে');
+            }
+            return Map<String, dynamic>.from(item);
+          }).toList();
+          final years = set['previous_years'] as List<dynamic>? ?? const [];
+          await WrittenQuestionService(apiClient).createSet(
+            topicId: topic.id,
+            format: (set['format'] ?? 'written').toString(),
+            title: (set['title'] ?? set['question_set'] ?? '').toString(),
+            stimulus: (set['stimulus'] ?? '').toString(),
+            examType: set['exam_type']?.toString(),
+            questionSet: set['question_set']?.toString(),
+            previousYears: years.map((year) => year.toString()).toList(),
+            difficultyLevel: (set['difficulty_level'] ?? 'medium').toString(),
+            source: (set['source'] ?? 'bulk').toString(),
+            questions: questions,
+          );
+          questionCount += questions.length;
+        }
+        if (mounted) {
+          setState(() {
+            _bulkJson.clear();
+            _success = '$questionCountটি Written প্রশ্ন upload হয়েছে';
+          });
+        }
+      } else {
+        final payload = decoded is Map
+            ? Map<String, dynamic>.from(decoded)
+            : <String, dynamic>{'questions': decoded};
+        final rawQuestions = payload['questions'] ?? payload['items'];
+        if (rawQuestions is! List ||
+            rawQuestions.isEmpty ||
+            rawQuestions.length > 1000) {
+          throw const FormatException('১ থেকে ১০০০টি MCQ প্রশ্নের array দিন');
+        }
+        final questions = rawQuestions.map((item) {
+          if (item is! Map) {
+            throw const FormatException('প্রতিটি MCQ JSON object হতে হবে');
+          }
+          return Map<String, dynamic>.from(item);
+        }).toList();
+        final rawDefaults = payload['defaults'];
+        final defaults = rawDefaults is Map
+            ? Map<String, dynamic>.from(rawDefaults)
+            : <String, dynamic>{};
+        for (final key in [
+          'exam_type',
+          'question_set',
+          'difficulty_level',
+          'source',
+          'previous_years',
+        ]) {
+          if (!defaults.containsKey(key) && payload.containsKey(key)) {
+            defaults[key] = payload[key];
+          }
+        }
+        defaults.putIfAbsent('source', () => 'bulk');
+        final created =
+            await QuestionService(apiClient).bulkCreateWithQuestions(
+          topicId: topic.id,
+          questions: questions,
+          defaults: defaults,
+        );
+        if (mounted) {
+          setState(() {
+            _questions = [..._questions, ...created];
+            _selected.addAll(created.map((question) => question.id));
+            _bulkQuestionsReady = true;
+            _bulkJson.clear();
+            _success =
+                '${created.length}টি MCQ upload ও পরীক্ষার জন্য select হয়েছে';
+          });
+        }
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Bulk upload ব্যর্থ: $error');
+    } finally {
+      if (mounted) setState(() => _bulkUploading = false);
+    }
+  }
+
+  List<Map<String, dynamic>> _writtenSetsFromJson(dynamic decoded) {
+    dynamic rawSets;
+    if (decoded is Map && decoded['sets'] is List) {
+      rawSets = decoded['sets'];
+    } else if (decoded is List) {
+      final isQuestionList = decoded.every(
+        (item) => item is Map && item.containsKey('question_text'),
+      );
+      rawSets = isQuestionList
+          ? [
+              {'questions': decoded}
+            ]
+          : decoded;
+    } else {
+      rawSets = [decoded];
+    }
+    if (rawSets is! List || rawSets.isEmpty) {
+      throw const FormatException('Written set-এর JSON object বা array দিন');
+    }
+    return rawSets.map((item) {
+      if (item is! Map) {
+        throw const FormatException('প্রতিটি Written set JSON object হতে হবে');
+      }
+      final set = Map<String, dynamic>.from(item);
+      if (set['questions'] is! List && set.containsKey('question_text')) {
+        set['questions'] = [set];
+      }
+      return set;
+    }).toList();
+  }
 
   Future<void> _loadQuestions(String? topicId) async {
     if (topicId == null) return;
@@ -370,7 +742,10 @@ class _AdminExamFormState extends State<AdminExamForm> {
           () => _error = 'নাম, topic এবং কমপক্ষে একটি প্রশ্ন নির্বাচন করুন');
       return;
     }
-    if (totalMarks == null || passMark == null || passMark < 0 || passMark > totalMarks) {
+    if (totalMarks == null ||
+        passMark == null ||
+        passMark < 0 ||
+        passMark > totalMarks) {
       setState(() => _error = 'পাস মার্ক ০ থেকে মোট মার্কের মধ্যে দিন');
       return;
     }
@@ -396,11 +771,320 @@ class _AdminExamFormState extends State<AdminExamForm> {
         widget.onCreated();
         setState(() => _success = 'পরীক্ষা সফলভাবে তৈরি হয়েছে');
         _selected.clear();
+        _bulkQuestionsReady = false;
       }
     } catch (error) {
       if (mounted) setState(() => _error = 'পরীক্ষা তৈরি ব্যর্থ: $error');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+}
+
+class _TopicPickerDialog extends StatefulWidget {
+  const _TopicPickerDialog({
+    required this.topics,
+    required this.selectedTopicId,
+  });
+
+  final List<TopicNode> topics;
+  final String? selectedTopicId;
+
+  @override
+  State<_TopicPickerDialog> createState() => _TopicPickerDialogState();
+}
+
+class _TopicPickerDialogState extends State<_TopicPickerDialog> {
+  final _search = TextEditingController();
+  final _expandedTopicIds = <String>{};
+  final _collapsedTopicIds = <String>{};
+  String _typeFilter = 'all';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  List<({TopicNode topic, int depth, String path})> _allTopicEntries() {
+    final entries = <({TopicNode topic, int depth, String path})>[];
+    final seen = <String>{};
+
+    void visit(List<TopicNode> topics, int depth, String parentPath) {
+      for (final topic in topics) {
+        if (!seen.add(topic.id)) continue;
+        final path =
+            parentPath.isEmpty ? topic.name : '$parentPath / ${topic.name}';
+        entries.add((topic: topic, depth: depth, path: path));
+        visit(topic.children, depth + 1, path);
+      }
+    }
+
+    visit(widget.topics, 0, '');
+    return entries;
+  }
+
+  bool _matchesFilter(TopicNode topic, String path, String query) {
+    final isWritten = topic.questionType == 'written';
+    final matchesType = _typeFilter == 'all' ||
+        (_typeFilter == 'written' && isWritten) ||
+        (_typeFilter == 'mcq' && !isWritten);
+    return matchesType && (query.isEmpty || path.toLowerCase().contains(query));
+  }
+
+  bool _hasMatchingDescendant(
+      TopicNode topic, String parentPath, String query) {
+    for (final child in topic.children) {
+      final childPath = '$parentPath / ${child.name}';
+      if (_matchesFilter(child, childPath, query) ||
+          _hasMatchingDescendant(child, childPath, query)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  List<({TopicNode topic, int depth, String path})> _visibleTopicEntries(
+    String query,
+  ) {
+    final entries = <({TopicNode topic, int depth, String path})>[];
+    final seen = <String>{};
+    final filtersActive = query.isNotEmpty || _typeFilter != 'all';
+
+    void visit(List<TopicNode> topics, int depth, String parentPath) {
+      for (final topic in topics) {
+        if (!seen.add(topic.id)) continue;
+        final path =
+            parentPath.isEmpty ? topic.name : '$parentPath / ${topic.name}';
+        final matches = _matchesFilter(topic, path, query);
+        final hasMatchingChildren = _hasMatchingDescendant(topic, path, query);
+        if (filtersActive && !matches && !hasMatchingChildren) continue;
+
+        entries.add((topic: topic, depth: depth, path: path));
+        final autoExpanded = filtersActive && hasMatchingChildren;
+        final expanded = _expandedTopicIds.contains(topic.id) ||
+            (autoExpanded && !_collapsedTopicIds.contains(topic.id));
+        if (expanded) visit(topic.children, depth + 1, path);
+      }
+    }
+
+    visit(widget.topics, 0, '');
+    return entries;
+  }
+
+  void _toggleExpanded(String topicId, bool expanded) {
+    setState(() {
+      if (expanded) {
+        _expandedTopicIds.remove(topicId);
+        _collapsedTopicIds.add(topicId);
+      } else {
+        _expandedTopicIds.add(topicId);
+        _collapsedTopicIds.remove(topicId);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final query = _search.text.trim().toLowerCase();
+    final matchingCount = _allTopicEntries()
+        .where((entry) => _matchesFilter(entry.topic, entry.path, query))
+        .length;
+    final entries = _visibleTopicEntries(query);
+    final dialogHeight =
+        (MediaQuery.sizeOf(context).height - 48).clamp(260.0, 600.0);
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: SizedBox(
+        width: 560,
+        height: dialogHeight,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'বিষয় / টপিক নির্বাচন',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'বন্ধ করুন',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _search,
+                onChanged: (_) => setState(() => _collapsedTopicIds.clear()),
+                decoration: const InputDecoration(
+                  hintText: 'বিষয় বা টপিক খুঁজুন',
+                  prefixIcon: Icon(Icons.search),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 'all', label: Text('সব')),
+                  ButtonSegment(value: 'mcq', label: Text('MCQ')),
+                  ButtonSegment(value: 'written', label: Text('Written')),
+                ],
+                selected: {_typeFilter},
+                onSelectionChanged: (selection) => setState(() {
+                  _typeFilter = selection.first;
+                  _collapsedTopicIds.clear();
+                }),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '$matchingCountটি topic',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Expanded(
+                child: entries.isEmpty
+                    ? Center(
+                        child: Text(
+                          'কোনো topic পাওয়া যায়নি',
+                          style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: entries.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 2),
+                        itemBuilder: (context, index) {
+                          final entry = entries[index];
+                          final selected =
+                              entry.topic.id == widget.selectedTopicId;
+                          final hasChildren = entry.topic.children.isNotEmpty;
+                          final isExpanded = _expandedTopicIds
+                                  .contains(entry.topic.id) ||
+                              ((_search.text.trim().isNotEmpty ||
+                                      _typeFilter != 'all') &&
+                                  _hasMatchingDescendant(
+                                      entry.topic, entry.path, query) &&
+                                  !_collapsedTopicIds.contains(entry.topic.id));
+                          return Material(
+                            color: selected
+                                ? theme.colorScheme.secondaryContainer
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                            child: ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.only(
+                                left: 12 + entry.depth.clamp(0, 4) * 12,
+                                right: 12,
+                              ),
+                              leading: Icon(
+                                entry.topic.children.isEmpty
+                                    ? Icons.topic_outlined
+                                    : Icons.folder_outlined,
+                                size: 20,
+                                color: theme.colorScheme.primary,
+                              ),
+                              title: Text(
+                                entry.topic.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: query.isNotEmpty && entry.depth > 0
+                                  ? Text(
+                                      entry.path,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    )
+                                  : null,
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _TopicTypeBadge(
+                                    questionType: entry.topic.questionType,
+                                  ),
+                                  if (hasChildren) ...[
+                                    const SizedBox(width: 8),
+                                    IconButton(
+                                      tooltip: 'এই topic নির্বাচন করুন',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => Navigator.pop(
+                                          context, entry.topic.id),
+                                      icon: Icon(
+                                        selected
+                                            ? Icons.check_circle
+                                            : Icons.radio_button_unchecked,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: isExpanded
+                                          ? 'সাব-টপিক লুকান'
+                                          : 'সাব-টপিক দেখান',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => _toggleExpanded(
+                                          entry.topic.id, isExpanded),
+                                      icon: Icon(isExpanded
+                                          ? Icons.expand_less
+                                          : Icons.chevron_right),
+                                    ),
+                                  ] else if (selected) ...[
+                                    const SizedBox(width: 8),
+                                    Icon(Icons.check_circle,
+                                        color: theme.colorScheme.primary),
+                                  ],
+                                ],
+                              ),
+                              onTap: hasChildren
+                                  ? () => _toggleExpanded(
+                                      entry.topic.id, isExpanded)
+                                  : () =>
+                                      Navigator.pop(context, entry.topic.id),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopicTypeBadge extends StatelessWidget {
+  const _TopicTypeBadge({required this.questionType});
+
+  final String questionType;
+
+  @override
+  Widget build(BuildContext context) {
+    final isWritten = questionType == 'written';
+    final color = isWritten
+        ? Theme.of(context).colorScheme.tertiary
+        : Theme.of(context).colorScheme.primary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        isWritten ? 'Written' : 'MCQ',
+        style:
+            TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700),
+      ),
+    );
   }
 }

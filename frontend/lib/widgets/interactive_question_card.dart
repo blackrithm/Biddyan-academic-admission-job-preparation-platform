@@ -2,21 +2,23 @@ import 'package:flutter/material.dart';
 
 import '../core/constants.dart';
 import '../models/models.dart';
+import 'bookmark_button.dart';
 
 class InteractiveQuestionCard extends StatefulWidget {
-  const InteractiveQuestionCard({super.key, required this.index, required this.question});
+  const InteractiveQuestionCard(
+      {super.key, required this.index, required this.question});
 
   final int index;
   final Question question;
 
   @override
-  State<InteractiveQuestionCard> createState() => _InteractiveQuestionCardState();
+  State<InteractiveQuestionCard> createState() =>
+      _InteractiveQuestionCardState();
 }
 
 class _InteractiveQuestionCardState extends State<InteractiveQuestionCard> {
   bool _showAnswer = false;
   bool _showExplanation = false;
-  bool _bookmarked = false;
   String? _selectedOption;
 
   static const _labels = ['ক', 'খ', 'গ', 'ঘ'];
@@ -37,15 +39,17 @@ class _InteractiveQuestionCardState extends State<InteractiveQuestionCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text('প্রশ্ন ${widget.index}\n${question.questionText}',
-                      style: const TextStyle(fontSize: 16, height: 1.4, fontWeight: FontWeight.w700)),
+                  child: Text(
+                      'প্রশ্ন ${widget.index}\n${question.questionText}',
+                      style: const TextStyle(
+                          fontSize: 16,
+                          height: 1.4,
+                          fontWeight: FontWeight.w700)),
                 ),
-                IconButton(
-                  tooltip: _bookmarked ? 'বুকমার্ক সরান' : 'বুকমার্ক করুন',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => setState(() => _bookmarked = !_bookmarked),
-                  icon: Icon(_bookmarked ? Icons.bookmark : Icons.bookmark_border,
-                      color: _bookmarked ? AppConstants.accent : AppConstants.mutedText),
+                BookmarkButton(
+                  itemType: 'question',
+                  itemId: question.id,
+                  activeColor: AppConstants.accent,
                 ),
               ],
             ),
@@ -56,7 +60,9 @@ class _InteractiveQuestionCardState extends State<InteractiveQuestionCard> {
                 text: question.options[index],
                 selected: _selectedOption == _keys[index],
                 correct: _showAnswer && question.correctOption == _keys[index],
-                incorrect: _showAnswer && _selectedOption == _keys[index] && question.correctOption != _keys[index],
+                incorrect: _showAnswer &&
+                    _selectedOption == _keys[index] &&
+                    question.correctOption != _keys[index],
                 onTap: () => setState(() => _selectedOption = _keys[index]),
               ),
             const SizedBox(height: 8),
@@ -73,11 +79,13 @@ class _InteractiveQuestionCardState extends State<InteractiveQuestionCard> {
                   _InteractiveActionChip(
                     icon: Icons.lightbulb_outline,
                     label: 'ব্যাখ্যা',
-                    onPressed: () => setState(() => _showExplanation = !_showExplanation),
+                    onPressed: () =>
+                        setState(() => _showExplanation = !_showExplanation),
                   ),
               ],
             ),
-            if (_showExplanation && question.explanation?.trim().isNotEmpty == true)
+            if (_showExplanation &&
+                question.explanation?.trim().isNotEmpty == true)
               Container(
                 width: double.infinity,
                 margin: const EdgeInsets.only(top: 10),
@@ -96,7 +104,13 @@ class _InteractiveQuestionCardState extends State<InteractiveQuestionCard> {
 }
 
 class _InteractiveOptionRow extends StatelessWidget {
-  const _InteractiveOptionRow({required this.label, required this.text, required this.selected, required this.correct, required this.incorrect, required this.onTap});
+  const _InteractiveOptionRow(
+      {required this.label,
+      required this.text,
+      required this.selected,
+      required this.correct,
+      required this.incorrect,
+      required this.onTap});
 
   final String label;
   final String text;
@@ -107,7 +121,13 @@ class _InteractiveOptionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = correct ? Colors.green : incorrect ? AppConstants.accent : selected ? AppConstants.primary : Colors.transparent;
+    final color = correct
+        ? Colors.green
+        : incorrect
+            ? AppConstants.accent
+            : selected
+                ? AppConstants.primary
+                : Colors.transparent;
     return Padding(
       padding: const EdgeInsets.only(bottom: 7),
       child: InkWell(
@@ -117,21 +137,34 @@ class _InteractiveOptionRow extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: correct || incorrect || selected ? 0.1 : 0.03),
+            color: color.withValues(
+                alpha: correct || incorrect || selected ? 0.1 : 0.03),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color == Colors.transparent ? const Color(0xFFE5E8E7) : color),
+            border: Border.all(
+                color: color == Colors.transparent
+                    ? const Color(0xFFE5E8E7)
+                    : color),
           ),
           child: Row(
             children: [
               CircleAvatar(
                 radius: 15,
-                backgroundColor: color == Colors.transparent ? const Color(0xFF9DEBF6) : color,
-                child: Text(label, style: TextStyle(color: color == Colors.transparent ? AppConstants.primary : Colors.white, fontWeight: FontWeight.w700)),
+                backgroundColor: color == Colors.transparent
+                    ? const Color(0xFF9DEBF6)
+                    : color,
+                child: Text(label,
+                    style: TextStyle(
+                        color: color == Colors.transparent
+                            ? AppConstants.primary
+                            : Colors.white,
+                        fontWeight: FontWeight.w700)),
               ),
               const SizedBox(width: 10),
               Expanded(child: Text(text)),
-              if (correct) const Icon(Icons.check_circle, color: Colors.green, size: 20),
-              if (incorrect) const Icon(Icons.cancel, color: AppConstants.accent, size: 20),
+              if (correct)
+                const Icon(Icons.check_circle, color: Colors.green, size: 20),
+              if (incorrect)
+                const Icon(Icons.cancel, color: AppConstants.accent, size: 20),
             ],
           ),
         ),
@@ -141,7 +174,8 @@ class _InteractiveOptionRow extends StatelessWidget {
 }
 
 class _InteractiveActionChip extends StatelessWidget {
-  const _InteractiveActionChip({required this.icon, required this.label, required this.onPressed});
+  const _InteractiveActionChip(
+      {required this.icon, required this.label, required this.onPressed});
 
   final IconData icon;
   final String label;

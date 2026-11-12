@@ -19,126 +19,108 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="বিদ্বান - Bidwaan Academic, Admission & Job Preparation Bangladesh's Edtech Platform.">
+  <meta name="description" content="বিদ্বান (Bidwaan) - একাডেমিক, এডমিশন, বিসিএস ও চাকরির পরীক্ষার আধুনিক প্রস্তুতি।">
+  <link rel="canonical" href="https://bidwaan.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Bidwaan | বিদ্বান">
+  <meta property="og:title" content="Bidwaan- বিদ্বান | আধুনিক পরীক্ষার প্রস্তুতি">
+  <meta property="og:description" content="একাডেমিক, এডমিশন, বিসিএস ও চাকরির পরীক্ষার আধুনিক প্রস্তুতি।">
+  <meta property="og:url" content="https://bidwaan.com/">
+  <meta property="og:image" content="https://bidwaan.com/icons/Icon-512.png">
+  <meta property="og:locale" content="bn_BD">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Bidwaan">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/Icon-192.png">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="assets/biddyan_logo.png"/>
+  <link rel="icon" type="image/png" href="./assets/biddyan_logo.png"/>
 
-  <title>Bidwaan</title>
-  <link rel="manifest" href="manifest.json">
-  <style>
-    #app-loader {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: grid;
-      place-content: center;
-      justify-items: center;
-      gap: 18px;
-      background: #f4f6f5;
-      color: #00343a;
-      font: 700 16px system-ui, sans-serif;
-      transition: opacity 240ms ease;
+  <title>Bidwaan- বিদ্বান | একাডেমিক, এডমিশন, বিসিএস ও চাকরির পরীক্ষার আধুনিক প্রস্তুতি</title>
+  <link rel="manifest" href="./manifest.json">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://bidwaan.com/#organization",
+          "name": "Bidwaan",
+          "alternateName": "বিদ্বান",
+          "url": "https://bidwaan.com/",
+          "logo": "https://bidwaan.com/icons/Icon-512.png",
+          "description": "একাডেমিক, এডমিশন, বিসিএস ও চাকরির পরীক্ষার আধুনিক প্রস্তুতি।"
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://bidwaan.com/#website",
+          "url": "https://bidwaan.com/",
+          "name": "Bidwaan | বিদ্বান",
+          "publisher": { "@id": "https://bidwaan.com/#organization" },
+          "inLanguage": "bn-BD"
+        }
+      ]
     }
-
-    #app-loader.is-hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .launch-mark {
-      position: relative;
-      display: grid;
-      width: 112px;
-      height: 112px;
-      place-items: center;
-      animation: launch-pulse 1.35s ease-in-out infinite;
-    }
-
-    .launch-mark img {
-      width: 84px;
-      height: 84px;
-      border-radius: 22px;
-      object-fit: contain;
-      box-shadow: 0 8px 24px #00343a1f;
-    }
-
-    .launch-tagline {
-      max-width: 320px;
-      padding: 0 18px;
-      text-align: center;
-      font-size: 13px;
-      font-weight: 600;
-      line-height: 1.5;
-    }
-
-    .launch-mark::after {
-      position: absolute;
-      inset: 0;
-      border: 3px solid #00343a1c;
-      border-top-color: #00343A;
-      border-radius: 50%;
-      content: "";
-      animation: launch-spin 1.1s linear infinite;
-    }
-
-    @keyframes launch-spin {
-      to { transform: rotate(360deg); }
-    }
-
-    @keyframes launch-pulse {
-      50% { transform: scale(1.045); }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .launch-mark,
-      .launch-mark::after {
-        animation: none;
-      }
-    }
-  </style>
+  </script>
 </head>
 <body>
-  <div id="app-loader" role="status" aria-label="Bidwaan loading">
-    <div class="launch-mark">
-      <img src="assets/assets/bidwaan_app_icon.png" alt="Bidwaan">
-    </div>
-    <span class="launch-tagline">বিদ্বান - Bidwaan Academic, Admission &amp; Job Preparation Bangladesh's Edtech Platform.</span>
-  </div>
   <script>
-    window.addEventListener('flutter-first-frame', () => {
-      const loader = document.getElementById('app-loader');
-      if (!loader) return;
-      loader.classList.add('is-hidden');
-      window.setTimeout(() => loader.remove(), 260);
-    }, { once: true });
-  </script>
-  <script>
-    (async () => {
-      try {
-        if ('serviceWorker' in navigator) {
-          const registrations = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(registrations.map((registration) => registration.unregister()));
-        }
-        if ('caches' in window) {
-          const cacheNames = await caches.keys();
-          await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)));
-        }
-      } catch (error) {
-        console.warn('Could not clear stale Flutter caches:', error);
-      }
+    (() => {
+      const routes = {
+        '/': {
+          title: 'Bidwaan- বিদ্বান | একাডেমিক, এডমিশন, বিসিএস ও চাকরির পরীক্ষার আধুনিক প্রস্তুতি',
+          description: 'বিদ্বান (Bidwaan) - একাডেমিক, এডমিশন, বিসিএস ও চাকরির পরীক্ষার আধুনিক প্রস্তুতি।',
+        },
+        '/publications': { title: 'চাকরি, রুটিন ও ফলাফল | Bidwaan', description: 'চাকরির বিজ্ঞপ্তি, পরীক্ষার রুটিন ও প্রকাশিত ফলাফল দেখুন।' },
+        '/vivas': { title: 'রিয়েল ভাইভা প্রস্তুতি | Bidwaan', description: 'চাকরি ও ভর্তি পরীক্ষার ভাইভা অনুশীলন করুন।' },
+        '/vocabulary': { title: 'ইংরেজি শব্দভান্ডার | Bidwaan', description: 'অর্থসহ প্রয়োজনীয় ইংরেজি শব্দ শিখুন ও অনুশীলন করুন।' },
+        '/translation': { title: 'বাংলা-ইংরেজি অনুবাদ | Bidwaan', description: 'বাংলা ও ইংরেজি অনুবাদের অনুশীলন করুন।' },
+        '/english-list': { title: 'English Booster | Bidwaan', description: 'ইংরেজি শেখার তালিকা ও অনুশীলন দেখুন।' },
+        '/maps': { title: 'বাংলাদেশ জেলা ম্যাপ | Bidwaan', description: 'বাংলাদেশের ৬৪ জেলা ও ৮ বিভাগের তথ্যসমৃদ্ধ ইন্টার‌্যাকটিভ ম্যাপ।' },
+        '/iq-test': { title: 'IQ Test | Bidwaan', description: 'বাংলা ও ইংরেজিতে জ্ঞানীয় দক্ষতার ইন্টার‌্যাকটিভ IQ assessment দিন।' },
+        '/current-affairs': { title: 'কারেন্ট অ্যাফেয়ার্স | Bidwaan', description: 'পরীক্ষার প্রস্তুতির জন্য সাম্প্রতিক বিষয় ও কারেন্ট অ্যাফেয়ার্স পড়ুন।' },
+        '/grammar': { title: 'বাংলা ব্যাকরণ | Bidwaan', description: 'বাংলা ব্যাকরণের বিষয় ও অনুশীলন দেখুন।' },
+        '/photo-cards': { title: 'Study Photo Cards | Bidwaan', description: 'ছবির মাধ্যমে পড়াশোনার গুরুত্বপূর্ণ বিষয় মনে রাখুন।' },
+        '/basic-math': { title: 'বেসিক ম্যাথ | Bidwaan', description: 'পরীক্ষার প্রস্তুতির জন্য মৌলিক গণিত অনুশীলন করুন।' },
+        '/books': { title: 'বই ও শিক্ষাসামগ্রী | Bidwaan', description: 'পরীক্ষার প্রস্তুতির বই ও শিক্ষাসামগ্রী দেখুন।' },
+        '/preparation': { title: 'সেলফ স্টাডি ও প্রশ্নব্যাংক | Bidwaan', description: 'বিষয়ভিত্তিক পড়াশোনা ও প্রশ্নব্যাংক দিয়ে প্রস্তুতি নিন।' },
+        '/exam-calendar': { title: 'পরীক্ষা ক্যালেন্ডার | Bidwaan', description: 'আসন্ন ও চলমান পরীক্ষার সময়সূচি দেখুন।' },
+        '/exam-batches': { title: 'এক্সাম ব্যাচ | Bidwaan', description: 'পরিকল্পিত পরীক্ষার ব্যাচে যোগ দিয়ে প্রস্তুতি নিন।' },
+        '/courses': { title: 'ভিডিও কোর্স | Bidwaan', description: 'পরীক্ষার প্রস্তুতির ভিডিও কোর্স দেখুন।' },
+        '/routine': { title: 'স্টাডি রুটিন | Bidwaan', description: 'নিজের পড়াশোনার রুটিন ও প্রস্তুতি সাজান।' },
+        '/biddyan-ai': { title: 'Bidwaan AI | বিদ্বান', description: 'পরীক্ষার প্রস্তুতিতে Bidwaan AI ব্যবহার করুন।' },
+      };
 
-      const flutterScript = document.createElement('script');
-      flutterScript.src = 'flutter_bootstrap.js';
-      flutterScript.async = true;
-      document.body.appendChild(flutterScript);
+      const updateMetadata = () => {
+        const path = window.location.pathname.replace(/\/$/, '') || '/';
+        const page = routes[path] || routes['/'];
+        document.title = page.title;
+        document.querySelector('meta[name="description"]')
+          ?.setAttribute('content', page.description);
+        document.querySelector('link[rel="canonical"]')
+          ?.setAttribute('href', `https://bidwaan.com${path}`);
+        document.querySelector('meta[property="og:title"]')
+          ?.setAttribute('content', page.title);
+        document.querySelector('meta[property="og:description"]')
+          ?.setAttribute('content', page.description);
+        document.querySelector('meta[property="og:url"]')
+          ?.setAttribute('content', `https://bidwaan.com${path}`);
+      };
+
+      for (const method of ['pushState', 'replaceState']) {
+        const original = window.history[method];
+        window.history[method] = function (...args) {
+          const result = original.apply(this, args);
+          updateMetadata();
+          return result;
+        };
+      }
+      window.addEventListener('popstate', updateMetadata);
+      updateMetadata();
     })();
   </script>
+  <script src="./flutter_bootstrap.js" async></script>
 </body>
 </html>

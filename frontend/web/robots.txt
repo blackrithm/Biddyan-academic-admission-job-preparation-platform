@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /account
+Disallow: /profile
+Disallow: /notifications
+Disallow: /exam/
+Disallow: /result/
+Disallow: /subject-practice
+Disallow: /written-practice
+Disallow: /courses/*/pay
+Disallow: /exam-batches/*/pay
+
+Sitemap: https://bidwaan.com/sitemap.xml
