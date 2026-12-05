@@ -4,6 +4,21 @@
 /// backend (see `backend/src/controllers/*`).
 library;
 
+const preparationCategoryNames = <String>[
+  'SSC',
+  'HSC',
+  'Varsity',
+  'Medical',
+  'Engineering',
+  'Agriculture',
+  'BCS প্রস্তুতি',
+  'শিক্ষক নিবন্ধন',
+  'বার কাউন্সিল',
+  'ব্যাংক জব',
+  'সরকারি চাকরি',
+  'Class 1-8',
+];
+
 class AuthUser {
   const AuthUser({
     required this.token,
@@ -385,6 +400,7 @@ class Exam {
     required this.negativeMarking,
     required this.durationMinutes,
     required this.isLive,
+    this.questionType = 'mcq',
     this.topicId,
     this.topicName,
     this.startsAt,
@@ -402,6 +418,7 @@ class Exam {
   final double negativeMarking;
   final int durationMinutes;
   final bool isLive;
+  final String questionType;
   final DateTime? startsAt;
   final DateTime? endsAt;
   final List<Question> questions;
@@ -421,6 +438,7 @@ class Exam {
           double.parse((json['negative_marking_per_wrong'] ?? 0).toString()),
       durationMinutes: json['duration_minutes'] as int,
       isLive: json['is_live'] as bool? ?? false,
+      questionType: json['question_type'] as String? ?? 'mcq',
       questions: (json['questions'] as List<dynamic>? ?? const [])
           .map((e) => Question.fromJson(e as Map<String, dynamic>))
           .toList(),
@@ -438,6 +456,7 @@ class Exam {
     double? negativeMarking,
     int? durationMinutes,
     bool? isLive,
+    String? questionType,
     DateTime? startsAt,
     DateTime? endsAt,
     List<Question>? questions,
@@ -453,6 +472,7 @@ class Exam {
       negativeMarking: negativeMarking ?? this.negativeMarking,
       durationMinutes: durationMinutes ?? this.durationMinutes,
       isLive: isLive ?? this.isLive,
+      questionType: questionType ?? this.questionType,
       startsAt: startsAt ?? this.startsAt,
       endsAt: endsAt ?? this.endsAt,
       questions: questions ?? this.questions,

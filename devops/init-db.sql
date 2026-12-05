@@ -253,6 +253,9 @@ CREATE TABLE notifications (
     title TEXT NOT NULL,
     message TEXT NOT NULL,
     category VARCHAR(50) NOT NULL DEFAULT 'সাধারণ',
+    target_category TEXT,
+    button_label TEXT,
+    button_url TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
@@ -267,8 +270,13 @@ CREATE TABLE exam_batches (
     name VARCHAR(255) NOT NULL,
     exam_type VARCHAR(100) NOT NULL,
     description TEXT NOT NULL DEFAULT '',
+    short_description TEXT NOT NULL DEFAULT '',
     image_url TEXT,
     price NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (price >= 0),
+    original_price NUMERIC(10, 2) CHECK (original_price IS NULL OR original_price >= price),
+    exam_count_override INTEGER CHECK (exam_count_override IS NULL OR exam_count_override >= 0),
+    enrolled_count_override INTEGER CHECK (enrolled_count_override IS NULL OR enrolled_count_override >= 0),
+    batch_question_type VARCHAR(16) CHECK (batch_question_type IS NULL OR batch_question_type IN ('mcq', 'written', 'both')),
     demo_exam_ids UUID[] NOT NULL DEFAULT '{}',
     sort_order INTEGER NOT NULL DEFAULT 0,
     is_published BOOLEAN NOT NULL DEFAULT TRUE,
@@ -279,8 +287,10 @@ CREATE TABLE exam_batches (
 CREATE TABLE exam_batch_exams (
     batch_id UUID NOT NULL REFERENCES exam_batches(id) ON DELETE CASCADE,
     exam_id UUID NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-    starts_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    ends_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    title VARCHAR(255),
+    group_name VARCHAR(100),
+    starts_at TIMESTAMP WITH TIME ZONE,
+    ends_at TIMESTAMP WITH TIME ZONE,
     PRIMARY KEY (batch_id, exam_id),
     CHECK (ends_at > starts_at)
 );

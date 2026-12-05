@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/constants.dart';
 import '../providers/providers.dart';
@@ -170,42 +171,74 @@ class _NotificationCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           side: const BorderSide(color: Color(0xFFE3EAE9)),
         ),
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
+        child: Padding(
             padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: item.accent.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(item.icon, color: item.accent),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
+                InkWell(
+                  onTap: onTap,
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(item.displayCategory, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: item.accent)),
-                      const SizedBox(height: 4),
-                      Text(item.title, style: const TextStyle(fontWeight: FontWeight.w800, color: AppConstants.primary)),
-                      const SizedBox(height: 4),
-                      Text(item.message, style: const TextStyle(fontSize: 13, color: AppConstants.mutedText, height: 1.35)),
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: item.accent.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(item.icon, color: item.accent),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.displayCategory, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: item.accent)),
+                            const SizedBox(height: 4),
+                            Text(item.title, style: const TextStyle(fontWeight: FontWeight.w800, color: AppConstants.primary)),
+                            const SizedBox(height: 4),
+                            Text(item.message, style: const TextStyle(fontSize: 13, color: AppConstants.mutedText, height: 1.35)),
+                          ],
+                        ),
+                      ),
+                      if (onTap != null)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 6, top: 12),
+                          child: Icon(Icons.chevron_right, color: AppConstants.mutedText),
+                        ),
                     ],
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(left: 6, top: 12),
-                  child: Icon(Icons.chevron_right, color: AppConstants.mutedText),
-                ),
+                if (item.buttonLabel?.isNotEmpty == true &&
+                    item.buttonUrl?.isNotEmpty == true) ...[
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final uri = Uri.tryParse(item.buttonUrl!);
+                        if (uri == null ||
+                            !uri.hasAuthority ||
+                            (uri.scheme != 'http' && uri.scheme != 'https')) {
+                          return;
+                        }
+                        if (!await launchUrl(uri,
+                                mode: LaunchMode.externalApplication) &&
+                            context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('লিংকটি খোলা যায়নি।')),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.open_in_new, size: 16),
+                      label: Text(item.buttonLabel!),
+                    ),
+                  ),
+                ],
               ],
             ),
-          ),
-        ),
+                ),
       );
 }

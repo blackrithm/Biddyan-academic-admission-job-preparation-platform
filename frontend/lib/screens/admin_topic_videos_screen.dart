@@ -4,6 +4,7 @@ import '../models/models.dart';
 import '../providers/providers.dart';
 import '../services/services.dart';
 import '../widgets/brand_navigation.dart';
+import '../widgets/topic_tree_picker.dart';
 
 class AdminTopicVideosScreen extends StatefulWidget {
   const AdminTopicVideosScreen({super.key, this.videoService, this.topicService});
@@ -24,6 +25,7 @@ class _AdminTopicVideosScreenState extends State<AdminTopicVideosScreen> {
   bool _isSaving = false;
   String? _errorMessage;
   List<_VideoTopicOption> _topics = const [];
+  List<TopicNode> _topicTree = const [];
   List<TopicVideo> _videos = const [];
 
   TopicVideoService get _videoService =>
@@ -59,12 +61,9 @@ class _AdminTopicVideosScreenState extends State<AdminTopicVideosScreen> {
       _errorMessage = null;
     });
     try {
-      final results = await Future.wait([
-        _topicService.getTree(),
-        _videoService.list(admin: true),
-      ]);
-      final roots = results[0] as List<TopicNode>;
-      final videos = results[1] as List<TopicVideo>;
+      final roots = await _topicService.getTree();
+      final videos = await _videoService.list(admin: true);
+      _topicTree = roots;
       _topics = [];
       _flattenVideoTopics(roots);
       if (mounted) {
@@ -112,6 +111,10 @@ class _AdminTopicVideosScreenState extends State<AdminTopicVideosScreen> {
       _errorMessage = null;
     });
   }
+
+  _VideoTopicOption? get _selectedTopic => _topics
+      .where((topic) => topic.id == _topicId)
+      .firstOrNull;
 
   Future<void> _save() async {
     final title = _titleController.text.trim();
@@ -200,29 +203,40 @@ class _AdminTopicVideosScreenState extends State<AdminTopicVideosScreen> {
                                   'আগে Admin topic management-এ Video type topic/subtopic তৈরি করুন।',
                                 )
                               else
-                                DropdownButtonFormField<String>(
+                                InkWell(
                                   key: const ValueKey('admin-video-topic'),
-                                  value: _topics.any((topic) => topic.id == _topicId)
-                                      ? _topicId
-                                      : null,
-                                  isExpanded: true,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Video topic / subtopic',
-                                    border: OutlineInputBorder(),
-                                  ),
-                                  items: [
-                                    for (final topic in _topics)
-                                      DropdownMenuItem(
-                                        value: topic.id,
-                                        child: Text(
-                                          topic.label,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                  ],
-                                  onChanged: _isSaving
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: _isSaving
                                       ? null
-                                      : (value) => setState(() => _topicId = value),
+                                      : () async {
+                                          final topicId =
+                                              await showTopicTreePickerDialog(
+                                            context: context,
+                                            topics: _topicTree,
+                                            selectedTopicId: _topicId,
+                                            initialTypeFilter: 'video',
+                                            selectableQuestionTypes:
+                                                const {'video'},
+                                          );
+                                          if (topicId == null || !mounted) {
+                                            return;
+                                          }
+                                          setState(() => _topicId = topicId);
+                                        },
+                                  child: InputDecorator(
+                                    decoration: const InputDecoration(
+                                      labelText: 'Video topic / subtopic',
+                                      prefixIcon: Icon(Icons.video_library_outlined),
+                                      suffixIcon: Icon(Icons.search),
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    child: Text(
+                                      _selectedTopic?.label ??
+                                          'Video topic নির্বাচন করুন',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
                                 ),
                               const SizedBox(height: 10),
                               TextField(
@@ -258,6 +272,7 @@ class _AdminTopicVideosScreenState extends State<AdminTopicVideosScreen> {
                                 spacing: 8,
                                 children: [
                                   FilledButton.icon(
+                                    key: const ValueKey('admin-video-save'),
                                     onPressed: _isSaving || _topics.isEmpty
                                         ? null
                                         : _save,

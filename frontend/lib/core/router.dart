@@ -1,6 +1,10 @@
+import 'dart:ui_web' as ui_web;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:web/web.dart' as web;
 
 import 'api_client.dart';
 import '../providers/providers.dart';
@@ -11,6 +15,7 @@ import '../screens/admin_viva_screen.dart';
 import '../screens/admin_topic_videos_screen.dart';
 import '../screens/admin_maps_screen.dart';
 import '../screens/admin_learning_content_screen.dart';
+import '../screens/admin_written_exam_manager_screen.dart';
 import '../screens/book_editor_screen.dart';
 import '../screens/book_reader_screen.dart';
 import '../screens/exam_calendar_screen.dart';
@@ -21,6 +26,7 @@ import '../screens/courses_screen.dart';
 import '../screens/course_payment_screen.dart';
 import '../screens/admin_courses_screen.dart';
 import '../screens/admin_course_payments_screen.dart';
+import '../screens/admin_user_management_screen.dart';
 import '../screens/profile_settings_screen.dart';
 import '../screens/auth_screen.dart';
 import '../screens/exam_room_screen.dart';
@@ -57,8 +63,12 @@ import '../widgets/brand_navigation.dart';
 /// Web URLs are deep-linkable: `/`, `/exam/:examId`, `/result/:attemptId`
 /// and `/admin`.
 final router = GoRouter(
-  initialLocation: '/',
   routes: <RouteBase>[
+    GoRoute(
+      path: '/admin/results',
+      builder: (context, state) =>
+          const _AdminSectionGate(child: AdminResultsPage()),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) => _ApplicationShell(
         navigationShell: navigationShell,
@@ -210,6 +220,11 @@ final router = GoRouter(
               ),
             ),
             GoRoute(
+              path: '/admin/users',
+              builder: (context, state) =>
+                  const _AdminSectionGate(child: AdminUserManagementScreen()),
+            ),
+            GoRoute(
               path: '/admin/exams',
               builder: (context, state) =>
                   const _AdminSectionGate(child: AdminExamManagementPage()),
@@ -218,6 +233,12 @@ final router = GoRouter(
               path: '/admin/exam-batches',
               builder: (context, state) =>
                   const _AdminSectionGate(child: AdminExamBatchesScreen()),
+            ),
+            GoRoute(
+              path: '/admin/written-exam-manager',
+              builder: (context, state) => const _AdminSectionGate(
+                child: AdminWrittenExamManagerScreen(),
+              ),
             ),
             GoRoute(
               path: '/admin/exam-batch-enrollers',
@@ -297,11 +318,6 @@ final router = GoRouter(
               builder: (context, state) =>
                   const _AdminSectionGate(child: AdminQuestionBankPage()),
             ),
-            GoRoute(
-              path: '/admin/results',
-              builder: (context, state) =>
-                  const _AdminSectionGate(child: AdminResultsPage()),
-            ),
           ],
         ),
         StatefulShellBranch(
@@ -363,6 +379,8 @@ final router = GoRouter(
                     state.uri.queryParameters['topicName'] ?? 'Written প্রশ্ন',
                 setId: state.uri.queryParameters['setId'],
                 startInExamMode: state.uri.queryParameters['mode'] == 'exam',
+                examId: state.uri.queryParameters['examId'],
+                batchId: state.uri.queryParameters['batchId'],
               ),
             ),
             GoRoute(
@@ -374,8 +392,17 @@ final router = GoRouter(
               builder: (context, state) => const ExamBatchesScreen(),
             ),
             GoRoute(
+              path: '/exam-batches/mine',
+              builder: (context, state) => const MyExamBatchesScreen(),
+            ),
+            GoRoute(
               path: '/courses',
               builder: (context, state) => const CourseCatalogScreen(),
+            ),
+            GoRoute(
+              path: '/courses/mine',
+              builder: (context, state) =>
+                  const CourseCatalogScreen(initialMine: true),
             ),
             GoRoute(
               path: '/courses/:courseId/pay',
@@ -573,6 +600,8 @@ class _ApplicationShellState extends State<_ApplicationShell> {
                                   const Expanded(
                                     child: DesktopSearch(),
                                   ),
+                                  const SupportHeaderAction(),
+                                  const SizedBox(width: 4),
                                   IconButton(
                                     tooltip: 'নোটিশ',
                                     icon: const Badge(
@@ -707,44 +736,69 @@ class _ExamGateState extends ConsumerState<_ExamGate> {
       final shouldStart = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(exam.title),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Icon(Icons.assignment_rounded,
-                  size: 48, color: Color(0xFF00343A)),
-              const SizedBox(height: 12),
-              _ExamDetailRow(
-                  label: 'প্রশ্ন', value: '${exam.questions.length}টি'),
-              _ExamDetailRow(
-                  label: 'মোট নম্বর',
-                  value: exam.totalMarks.toStringAsFixed(0)),
-              _ExamDetailRow(
-                  label: 'সময়', value: '${exam.durationMinutes} মিনিট'),
-              if (exam.negativeMarking > 0)
-                _ExamDetailRow(
-                  label: 'নেগেটিভ মার্কিং',
-                  value: '${_formatExamNumber(exam.negativeMarking)} নম্বর',
+        builder: (dialogContext) => Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(
+              child: AlertDialog(
+                title: Text(exam.title),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Icon(Icons.assignment_rounded,
+                        size: 48, color: Color(0xFF00343A)),
+                    const SizedBox(height: 12),
+                    _ExamDetailRow(
+                        label: 'প্রশ্ন', value: '${exam.questions.length}টি'),
+                    _ExamDetailRow(
+                        label: 'মোট নম্বর',
+                        value: exam.totalMarks.toStringAsFixed(0)),
+                    _ExamDetailRow(
+                        label: 'সময়',
+                        value: '${exam.durationMinutes} মিনিট'),
+                    if (exam.negativeMarking > 0)
+                      _ExamDetailRow(
+                        label: 'নেগেটিভ মার্কিং',
+                        value:
+                            '${_formatExamNumber(exam.negativeMarking)} নম্বর',
+                      ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'পরীক্ষা শুরু করলে সময় গণনা শুরু হবে। সঠিক উত্তর পরীক্ষা চলাকালীন দেখানো হবে না।',
+                      style: TextStyle(color: Color(0xFF687477)),
+                    ),
+                  ],
                 ),
-              const SizedBox(height: 10),
-              const Text(
-                'পরীক্ষা শুরু করলে সময় গণনা শুরু হবে। সঠিক উত্তর পরীক্ষা চলাকালীন দেখানো হবে না।',
-                style: TextStyle(color: Color(0xFF687477)),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('বাতিল'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    icon: const Icon(Icons.play_arrow),
+                    label: const Text('পরীক্ষা শুরু করুন'),
+                  ),
+                ],
               ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('বাতিল'),
             ),
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('পরীক্ষা শুরু করুন'),
-            ),
+            if (kIsWeb)
+              Builder(
+                builder: (bannerContext) {
+                  final isMobile = MediaQuery.sizeOf(bannerContext).width < 720;
+                  return Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: isMobile ? 112 : 12,
+                    child: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: Center(child: _ExamBannerAd()),
+                    ),
+                  );
+                },
+              ),
           ],
         ),
       );
@@ -768,6 +822,49 @@ class _ExamGateState extends ConsumerState<_ExamGate> {
       );
     }
     return ExamRoomScreen(examId: widget.examId);
+  }
+}
+
+class _ExamBannerAd extends StatefulWidget {
+  const _ExamBannerAd();
+
+  @override
+  State<_ExamBannerAd> createState() => _ExamBannerAdState();
+}
+
+class _ExamBannerAdState extends State<_ExamBannerAd> {
+  static int _nextViewId = 0;
+  late final String _viewType;
+
+  @override
+  void initState() {
+    super.initState();
+    _viewType = 'exam-banner-ad-${_nextViewId++}';
+    ui_web.platformViewRegistry.registerViewFactory(_viewType, (viewId) {
+      final iframe = web.HTMLIFrameElement()
+        ..title = 'Advertisement'
+        ..src = Uri.base.resolve('/exam-ad.html?v=2').toString()
+        ..style.border = '0'
+        ..style.width = '320px'
+        ..style.height = '50px'
+        ..style.display = 'block'
+        ..style.overflow = 'hidden'
+        ..setAttribute('scrolling', 'no')
+        ..setAttribute(
+          'sandbox',
+          'allow-scripts allow-same-origin allow-popups allow-top-navigation-by-user-activation',
+        );
+      return iframe;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 320,
+      height: 50,
+      child: ClipRect(child: HtmlElementView(viewType: _viewType)),
+    );
   }
 }
 

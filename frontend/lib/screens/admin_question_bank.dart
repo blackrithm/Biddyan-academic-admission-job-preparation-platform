@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
 import '../services/services.dart';
+import 'question_bank_management_screen.dart';
+import '../widgets/topic_tree_picker.dart';
 
 class AdminQuestionBank extends StatefulWidget {
   const AdminQuestionBank({super.key, required this.topics});
@@ -27,6 +29,8 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
   String? _topicId;
   String _uploadType = 'mcq';
   String _difficulty = 'medium';
+  String _section = 'upload';
+  int _managementRevision = 0;
   bool _saving = false;
   String? _error;
   String? _success;
@@ -54,8 +58,44 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
       }
     }
     walk(widget.topics, 0);
+    final selectedTopic = flatTopics
+      .where((row) => row.node.id == _topicId)
+      .firstOrNull
+      ?.node;
 
-    return Center(
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              showSelectedIcon: false,
+              expandedInsets: EdgeInsets.zero,
+              segments: const [
+                ButtonSegment(
+                  value: 'upload',
+                  icon: Icon(Icons.upload_file),
+                  label: Text('Set Upload'),
+                ),
+                ButtonSegment(
+                  value: 'manage',
+                  icon: Icon(Icons.manage_search),
+                  label: Text('Manage Sets'),
+                ),
+              ],
+              selected: {_section},
+              onSelectionChanged: (value) =>
+                  setState(() => _section = value.first),
+            ),
+          ),
+        ),
+        Expanded(
+          child: _section == 'manage'
+              ? QuestionBankManagementScreen(
+                  key: ValueKey(_managementRevision),
+                )
+              : Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 860),
         child: ListView(
@@ -71,22 +111,37 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
                     const SizedBox(height: 6),
                     const Text('একটি category নির্বাচন করে একটি সম্পূর্ণ question set upload করুন। এই set-টি Home page-এর Question Bank section-এ দেখা যাবে।', style: TextStyle(color: Colors.grey)),
                     const SizedBox(height: 14),
-                    DropdownButtonFormField<String>(
-                      value: _topicId,
-                      decoration: const InputDecoration(labelText: 'Main category / বিভাগ'),
-                      items: [
-                        for (final row in flatTopics)
-                          DropdownMenuItem(value: row.node.id, child: Text('${'  ' * row.depth}${row.node.name}')),
-                      ],
-                      onChanged: (value) => setState(() {
-                        _topicId = value;
-                        _uploadType = flatTopics
-                                .where((row) => row.node.id == value)
-                                .firstOrNull
-                                ?.node
-                                .questionType ??
-                            'mcq';
-                      }),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () async {
+                        final topicId = await showTopicTreePickerDialog(
+                          context: context,
+                          topics: widget.topics,
+                          selectedTopicId: _topicId,
+                          initialTypeFilter: _uploadType,
+                        );
+                        if (topicId == null || !mounted) return;
+                        setState(() {
+                          _topicId = topicId;
+                          _uploadType = flatTopics
+                                  .where((row) => row.node.id == topicId)
+                                  .firstOrNull
+                                  ?.node
+                                  .questionType ??
+                              'mcq';
+                        });
+                      },
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Main category / বিভাগ',
+                          suffixIcon: Icon(Icons.search),
+                        ),
+                        child: Text(
+                          selectedTopic?.name ?? 'বিভাগ নির্বাচন করুন',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
@@ -186,6 +241,9 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
           ],
         ),
       ),
+    ),
+        ),
+      ],
     );
   }
 
@@ -275,6 +333,8 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
           setState(() {
             _jsonController.clear();
             _success = '$totalQuestionCountটি Written প্রশ্ন upload হয়েছে';
+            _section = 'manage';
+            _managementRevision++;
           });
         }
         return;
@@ -314,6 +374,8 @@ class _AdminQuestionBankState extends State<AdminQuestionBank> {
         setState(() {
           _jsonController.clear();
           _success = '${insertedQuestions.length}টি প্রশ্নসহ ${_setController.text.trim()} upload হয়েছে';
+          _section = 'manage';
+          _managementRevision++;
         });
       }
     } catch (error) {

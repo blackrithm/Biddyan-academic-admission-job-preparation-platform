@@ -20,12 +20,8 @@ class CourseService {
   }
 
   Future<List<Map<String, dynamic>>> mine() async {
-    try {
-      final json = await client.get('courses/mine');
-      return _listFromJson(json);
-    } catch (_) {
-      return const [];
-    }
+    final json = await client.get('courses/mine');
+    return _listFromJson(json);
   }
 
   Future<List<Map<String, dynamic>>> adminList() => _list('admin/courses');

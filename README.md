@@ -65,8 +65,10 @@ The API listens on port `5000` by default. For an existing database, apply
 `devops/migrate-book-documents.sql`,
 `devops/migrate-viva-interviews.sql`, `devops/migrate-map-questions.sql`,
 `devops/migrate-learning-content.sql`, `devops/migrate-knowledge-booster-content.sql`,
-`devops/migrate-topic-videos.sql`, and `devops/migrate-bookmarks.sql` before
-starting the updated API.
+`devops/migrate-topic-videos.sql`, `devops/migrate-bookmarks.sql`, and
+`devops/migrate-exam-batch-schedule-title.sql`,
+`devops/migrate-exam-batch-exam-groups.sql`, and
+`devops/migrate-exam-batch-open-access.sql` before starting the updated API.
 The last migration also imports the existing Vocabulary, English Booster, and
 Translation starter entries into Admin-managed content.
 Mobile-wallet submissions remain pending until an admin verifies and approves them.

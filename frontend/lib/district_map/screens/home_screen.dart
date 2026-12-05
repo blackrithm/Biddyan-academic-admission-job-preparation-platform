@@ -155,7 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _pick(District d) {
+  Future<void> _pick(District d) async {
     _searchFocus.unfocus();
     _hideOverlay();
     _searchCtrl.clear();
@@ -164,7 +164,13 @@ class _HomeScreenState extends State<HomeScreen> {
       _suggestions = const [];
     });
     if (MediaQuery.sizeOf(context).width < 900) {
-      _openSheet(d);
+      await _openSheet(d);
+      if (mounted) {
+        setState(() {
+          _selectedId = null;
+          _suggestions = const [];
+        });
+      }
     }
   }
 
@@ -394,7 +400,11 @@ class _HomeScreenState extends State<HomeScreen> {
       clipBehavior: Clip.antiAlias,
       child: selected == null
           ? _EmptyPanel(data: data, onPick: _pick)
-          : DistrictSheet(data: data, district: selected),
+          : DistrictSheet(
+              data: data,
+              district: selected,
+              onClose: () => setState(() => _selectedId = null),
+            ),
     );
   }
 }

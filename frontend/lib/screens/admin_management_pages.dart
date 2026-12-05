@@ -1,15 +1,17 @@
-import 'dart:typed_data';
-
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 import '../models/models.dart';
 import '../providers/providers.dart';
 import '../services/services.dart';
 import '../widgets/brand_navigation.dart';
-import 'admin_exam_form.dart';
+import 'admin_exam_catalog_screen.dart';
 import 'admin_question_bank.dart';
 import 'admin_question_form.dart';
 import 'admin_topics.dart';
@@ -30,24 +32,14 @@ class AdminSectionShell extends StatelessWidget {
   }
 }
 
-class AdminExamManagementPage extends ConsumerWidget {
+class AdminExamManagementPage extends StatelessWidget {
   const AdminExamManagementPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final topics = ref.watch(topicsProvider);
-    return AdminSectionShell(
+  Widget build(BuildContext context) => AdminSectionShell(
       title: 'পরীক্ষা পরিচালনা',
-      child: topics.when(
-        data: (rows) => AdminExamForm(
-          topics: rows,
-          onCreated: () {},
-        ),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _AdminError(message: error.toString()),
-      ),
+      child: const AdminExamCatalogScreen(),
     );
-  }
 }
 
 class AdminQuestionBankPage extends ConsumerWidget {
@@ -68,35 +60,375 @@ class AdminQuestionBankPage extends ConsumerWidget {
 }
 
 class AdminResultsPage extends ConsumerStatefulWidget {
-  const AdminResultsPage({super.key});
+  const AdminResultsPage({super.key, this.examService});
+
+  final ExamService? examService;
 
   @override
   ConsumerState<AdminResultsPage> createState() => _AdminResultsPageState();
 }
 
 class _AdminResultsPageState extends ConsumerState<AdminResultsPage> {
-  String? _examId;
-  late Future<List<Exam>> _exams;
+  String? _examTitle;
+  String? _category;
+  String? _batchId;
+  String? _examType;
+  String? _questionType;
+  DateTimeRange? _dateRange;
+  bool _printing = false;
   late Future<List<Map<String, dynamic>>> _results;
 
   @override
   void initState() {
     super.initState();
-    _exams = ExamService(apiClient).list();
-    _results = ExamService(apiClient).adminResults();
+    _results = _examService.adminResults();
   }
 
-  void _filter(String? value) {
-    setState(() {
-      _examId = value;
-      _results = ExamService(apiClient).adminResults(examId: value);
-    });
+  ExamService get _examService =>
+      widget.examService ?? ExamService(apiClient);
+
+  List<Map<String, dynamic>> _batchInfo(Map<String, dynamic> row) {
+    final value = row['batches'];
+    if (value is! List) return const [];
+    return value
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  Map<String, String> _batchOptions(List<Map<String, dynamic>> rows) {
+    final options = <String, String>{};
+    for (final row in rows) {
+      for (final batch in _batchInfo(row)) {
+        final id = batch['id']?.toString() ?? '';
+        final name = batch['name']?.toString() ?? '';
+        if (id.isNotEmpty && name.isNotEmpty) options[id] = name;
+      }
+    }
+    return Map.fromEntries(options.entries.toList()
+      ..sort((left, right) => left.value.compareTo(right.value)));
+  }
+
+  Map<String, String> _valueOptions(
+    List<Map<String, dynamic>> rows,
+    String field,
+  ) {
+    final values = rows
+        .map((row) => row[field]?.toString() ?? '')
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    return {for (final value in values) value: value};
+  }
+
+  Map<String, String> _examTypeOptions(List<Map<String, dynamic>> rows) {
+    final values = <String>{};
+    for (final row in rows) {
+      for (final batch in _batchInfo(row)) {
+        final value = batch['examType']?.toString() ?? '';
+        if (value.isNotEmpty) values.add(value);
+      }
+    }
+    final sorted = values.toList()..sort();
+    return {for (final value in sorted) value: value};
+  }
+
+  int get _activeFilterCount => [
+        _examTitle,
+        _category,
+        _batchId,
+        _examType,
+        _questionType,
+        if (_dateRange != null) 'date',
+      ].where((value) => value != null).length;
+
+  List<Map<String, dynamic>> _filterRows(
+    List<Map<String, dynamic>> rows,
+  ) =>
+      rows.where((row) {
+        if (_examTitle != null && row['exam_title'] != _examTitle) {
+          return false;
+        }
+        if (_category != null && row['category_name'] != _category) {
+          return false;
+        }
+        if (_questionType != null && row['question_type'] != _questionType) {
+          return false;
+        }
+        final batches = _batchInfo(row);
+        if (_batchId != null &&
+            !batches.any((batch) => batch['id'] == _batchId)) {
+          return false;
+        }
+        if (_examType != null &&
+            !batches.any((batch) => batch['examType'] == _examType)) {
+          return false;
+        }
+        if (_dateRange != null) {
+          final submittedAt = DateTime.tryParse(
+            row['submitted_at']?.toString() ?? '',
+          )?.toLocal();
+          final firstDate = DateTime(
+            _dateRange!.start.year,
+            _dateRange!.start.month,
+            _dateRange!.start.day,
+          );
+          final afterLastDate = DateTime(
+            _dateRange!.end.year,
+            _dateRange!.end.month,
+            _dateRange!.end.day + 1,
+          );
+          if (submittedAt == null ||
+              submittedAt.isBefore(firstDate) ||
+              !submittedAt.isBefore(afterLastDate)) {
+            return false;
+          }
+        }
+        return true;
+      }).toList();
+
+  Future<void> _selectDateRange() async {
+    final now = DateTime.now();
+    final selected = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2015),
+      lastDate: DateTime(now.year + 2, 12, 31),
+      initialDateRange: _dateRange,
+    );
+    if (selected != null && mounted) setState(() => _dateRange = selected);
+  }
+
+  void _clearFilters() => setState(() {
+        _examTitle = null;
+        _category = null;
+        _batchId = null;
+        _examType = null;
+        _questionType = null;
+        _dateRange = null;
+      });
+
+  Widget _filterDropdown({
+    required String label,
+    required String allLabel,
+    required Map<String, String> options,
+    required String? value,
+    required ValueChanged<String?> onChanged,
+  }) =>
+      DropdownButtonFormField<String>(
+        value: value ?? '',
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label, isDense: true),
+        items: [
+          DropdownMenuItem(value: '', child: Text(allLabel)),
+          for (final option in options.entries)
+            DropdownMenuItem(
+              value: option.key,
+              child: Text(option.value, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: (selected) => onChanged(
+          selected == null || selected.isEmpty ? null : selected,
+        ),
+      );
+
+  String _questionTypeLabel(String? value) => switch (value) {
+        'mcq' => 'MCQ',
+        'written' => 'Written',
+        'video' => 'Video',
+        _ => 'সব ধরন',
+      };
+
+  String _dateLabel(DateTimeRange? range) {
+    if (range == null) return 'সব তারিখ';
+    String date(DateTime value) =>
+        '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+    return '${date(range.start)} – ${date(range.end)}';
+  }
+
+  String _formatDateTime(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '—';
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '$day/$month/${date.year} $hour:$minute';
+  }
+
+  String _batchNames(Map<String, dynamic> row) => _batchInfo(row)
+      .map((batch) => batch['name']?.toString() ?? '')
+      .where((name) => name.isNotEmpty)
+      .join(', ');
+
+  Future<void> _printResults(List<Map<String, dynamic>> rows) async {
+    if (rows.isEmpty || _printing) return;
+    setState(() => _printing = true);
+    try {
+      final logoBytes = await rootBundle.load('assets/biddyan_logo.png');
+      final regularBytes = await rootBundle.load(
+        'assets/fonts/NotoSerifBengali-Regular.ttf',
+      );
+      final boldBytes = await rootBundle.load(
+        'assets/fonts/NotoSerifBengali-Bold.ttf',
+      );
+      final logo = pw.MemoryImage(logoBytes.buffer.asUint8List());
+      final regularFont = pw.Font.ttf(regularBytes);
+      final boldFont = pw.Font.ttf(boldBytes);
+      final selectedBatch = _batchOptions(rows)[_batchId];
+      final batchLabel = _batchId == null
+          ? 'সব ব্যাচ'
+          : selectedBatch ?? 'নির্বাচিত ব্যাচ';
+      final examLabel = _examTitle ?? 'সব পরীক্ষা / প্রশ্ন';
+      final questionTypeLabel = _questionTypeLabel(_questionType);
+      final dateLabel = _dateLabel(_dateRange);
+
+      await Printing.layoutPdf(
+        name: 'biddyan_exam_participants.pdf',
+        onLayout: (format) async {
+          final document = pw.Document(
+            theme: pw.ThemeData.withFont(base: regularFont, bold: boldFont),
+            title: 'Exam participation report',
+            author: 'Biddyan',
+          );
+          document.addPage(
+            pw.MultiPage(
+              pageFormat: format,
+              margin: const pw.EdgeInsets.fromLTRB(28, 94, 28, 48),
+              header: (context) => pw.Container(
+                margin: const pw.EdgeInsets.only(bottom: 12),
+                padding: const pw.EdgeInsets.only(bottom: 8),
+                decoration: const pw.BoxDecoration(
+                  border: pw.Border(
+                    bottom: pw.BorderSide(
+                      color: PdfColor.fromInt(0xFF00736D),
+                      width: 1,
+                    ),
+                  ),
+                ),
+                child: pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.center,
+                  children: [
+                    pw.SizedBox(width: 46, height: 42, child: pw.Image(logo)),
+                    pw.SizedBox(width: 10),
+                    pw.Expanded(
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Text(
+                            'Biddyan • পরীক্ষার অংশগ্রহণ প্রতিবেদন',
+                            style: pw.TextStyle(
+                              font: boldFont,
+                              fontSize: 12,
+                              color: const PdfColor.fromInt(0xFF00343A),
+                            ),
+                          ),
+                          pw.SizedBox(height: 4),
+                          pw.Text(
+                            'ব্যাচ: $batchLabel    প্রশ্ন/পরীক্ষা: $examLabel',
+                            style: pw.TextStyle(font: regularFont, fontSize: 8),
+                          ),
+                          pw.Text(
+                            'প্রশ্নের ধরন: $questionTypeLabel    তারিখ: $dateLabel    অংশগ্রহণকারী: ${rows.length} জন',
+                            style: pw.TextStyle(font: regularFont, fontSize: 8),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              footer: (context) => pw.Align(
+                alignment: pw.Alignment.centerRight,
+                child: pw.Text(
+                  'পৃষ্ঠা ${context.pageNumber} / ${context.pagesCount}',
+                  style: pw.TextStyle(font: regularFont, fontSize: 8),
+                ),
+              ),
+              build: (context) => [
+                pw.TableHelper.fromTextArray(
+                  headers: const [
+                    '#',
+                    'অংশগ্রহণকারী',
+                    'প্রশ্ন/পরীক্ষা',
+                    'এক্সাম ব্যাচ',
+                    'প্রশ্নের ধরন',
+                    'ফলাফল',
+                    'জমার সময়',
+                  ],
+                  data: [
+                    for (var index = 0; index < rows.length; index++)
+                      _pdfRow(rows[index], index + 1),
+                  ],
+                  headerStyle: pw.TextStyle(
+                    font: boldFont,
+                    fontSize: 7,
+                    color: PdfColors.white,
+                  ),
+                  headerDecoration: const pw.BoxDecoration(
+                    color: PdfColor.fromInt(0xFF00736D),
+                  ),
+                  cellStyle: pw.TextStyle(font: regularFont, fontSize: 7),
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellPadding: const pw.EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 5,
+                  ),
+                  columnWidths: {
+                    0: const pw.FixedColumnWidth(22),
+                    1: const pw.FlexColumnWidth(1.4),
+                    2: const pw.FlexColumnWidth(1.5),
+                    3: const pw.FlexColumnWidth(1.2),
+                    4: const pw.FixedColumnWidth(58),
+                    5: const pw.FlexColumnWidth(1.3),
+                    6: const pw.FixedColumnWidth(72),
+                  },
+                ),
+              ],
+            ),
+          );
+          return document.save();
+        },
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('PDF তৈরি করা যায়নি: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
+  List<String> _pdfRow(Map<String, dynamic> row, int index) {
+    final questionType = _questionTypeLabel(row['question_type']?.toString());
+    final participant = [
+      row['display_name']?.toString() ?? 'Guest',
+      row['phone_number']?.toString() ?? '',
+    ].where((value) => value.isNotEmpty).join('\n');
+    final score = row['score'];
+    final result = row['question_type'] == 'written'
+        ? score == null
+            ? '${row['review_status'] == 'reviewed' ? 'Reviewed' : 'Review pending'} • ${row['submitted_count'] ?? 0} উত্তর'
+            : 'Score: $score • ${row['submitted_count'] ?? 0} উত্তর'
+        : 'Score: $score • সঠিক ${row['correct_count']} / ভুল ${row['wrong_count']}';
+    return [
+      index.toString(),
+      participant,
+      row['exam_title']?.toString() ?? '—',
+      _batchNames(row).isEmpty ? 'একক পরীক্ষা' : _batchNames(row),
+      questionType,
+      result,
+      _formatDateTime(row['submitted_at']),
+    ];
   }
 
   Future<void> _edit(Map<String, dynamic> row) async {
     final score = TextEditingController(text: row['score'].toString());
-    final correct =
-        TextEditingController(text: row['correct_count'].toString());
+    final correct = TextEditingController(
+      text: row['correct_count'].toString(),
+    );
     final wrong = TextEditingController(text: row['wrong_count'].toString());
     final saved = await showDialog<bool>(
       context: context,
@@ -104,25 +436,30 @@ class _AdminResultsPageState extends ConsumerState<AdminResultsPage> {
         title: const Text('Exam result edit'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
-              controller: score,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Score')),
+            controller: score,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Score'),
+          ),
           TextField(
-              controller: correct,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Correct count')),
+            controller: correct,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Correct count'),
+          ),
           TextField(
-              controller: wrong,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Wrong count')),
+            controller: wrong,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Wrong count'),
+          ),
         ]),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save')),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save'),
+          ),
         ],
       ),
     );
@@ -141,72 +478,233 @@ class _AdminResultsPageState extends ConsumerState<AdminResultsPage> {
       );
       return;
     }
-    await ExamService(apiClient).updateAdminResult(
+    await _examService.updateAdminResult(
       attemptId: row['id'] as String,
       score: parsedScore,
       correctCount: parsedCorrectCount,
       wrongCount: parsedWrongCount,
     );
-    setState(
-        () => _results = ExamService(apiClient).adminResults(examId: _examId));
+    setState(() => _results = _examService.adminResults());
+  }
+
+  Widget _resultCard(Map<String, dynamic> row) {
+    final isWritten = row['question_type'] == 'written';
+    final score = row['score'];
+    final rawExamTitle = row['exam_title']?.toString().trim() ?? '';
+    final hasReadableExamTitle = rawExamTitle.isNotEmpty &&
+        !RegExp(r'^\?+$').hasMatch(rawExamTitle);
+    final examTitle = hasReadableExamTitle
+        ? rawExamTitle
+        : '${row['category_name']?.toString().trim().isNotEmpty == true ? row['category_name'] : 'অনুশীলন'} • ${_questionTypeLabel(row['question_type']?.toString())}';
+    final submittedCount = row['submitted_count']?.toString();
+    final details = isWritten
+        ? '${score == null ? (row['review_status'] == 'reviewed' ? 'Reviewed' : 'Review pending') : 'Score: $score'}  •  ${submittedCount ?? '0'}টি উত্তর'
+        : 'Score: ${score ?? '—'}  •  Correct: ${row['correct_count'] ?? '—'}  •  Wrong: ${row['wrong_count'] ?? '—'}';
+    final batches = _batchNames(row);
+    return SizedBox(
+      width: double.infinity,
+      child: Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        title: Text(
+          '${row['display_name'] ?? row['phone_number'] ?? 'Guest'} • $examTitle',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          '${_questionTypeLabel(row['question_type']?.toString())}  •  ${batches.isEmpty ? 'একক পরীক্ষা' : batches}\n$details  •  ${_formatDateTime(row['submitted_at'])}',
+        ),
+        trailing: row['editable'] == true
+            ? IconButton(
+                tooltip: 'Edit result',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _edit(row),
+              )
+            : const Icon(Icons.description_outlined),
+        isThreeLine: true,
+      ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return AdminSectionShell(
       title: 'Exam Result Manage & Edit',
-      child: Column(children: [
-        FutureBuilder<List<Exam>>(
-          future: _exams,
-          builder: (context, snapshot) => Padding(
-            padding: const EdgeInsets.all(12),
-            child: DropdownButtonFormField<String?>(
-              value: _examId,
-              decoration: const InputDecoration(labelText: 'Filter by exam'),
-              items: [
-                const DropdownMenuItem<String?>(
-                    value: null, child: Text('All exams')),
-                ...((snapshot.data ?? const <Exam>[]).map((exam) =>
-                    DropdownMenuItem<String?>(
-                        value: exam.id, child: Text(exam.title)))),
-              ],
-              onChanged: _filter,
-            ),
-          ),
-        ),
-        Expanded(
-            child: FutureBuilder<List<Map<String, dynamic>>>(
-          future: _results,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting)
-              return const Center(child: CircularProgressIndicator());
-            if (snapshot.hasError)
-              return _AdminError(message: snapshot.error.toString());
-            final rows = snapshot.data ?? const [];
-            if (rows.isEmpty)
-              return const _EmptyAdminState(
-                  text: 'কোনো exam result পাওয়া যায়নি।');
-            return ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: rows.length,
-              itemBuilder: (context, index) {
-                final row = rows[index];
-                return Card(
-                    child: ListTile(
-                  title: Text(
-                      '${row['display_name'] ?? row['phone_number'] ?? 'Guest'} • ${row['exam_title']}'),
-                  subtitle: Text(
-                      'Score: ${row['score']}  |  Correct: ${row['correct_count']}  |  Wrong: ${row['wrong_count']}'),
-                  trailing: IconButton(
-                      tooltip: 'Edit result',
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => _edit(row)),
-                ));
-              },
-            );
-          },
-        )),
-      ]),
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _results,
+        builder: (context, snapshot) {
+          final allRows = snapshot.data ?? const [];
+          final rows = _filterRows(allRows);
+          final batches = _batchOptions(allRows);
+          final categories = _valueOptions(allRows, 'category_name');
+          final exams = _valueOptions(allRows, 'exam_title');
+          final questionTypes = <String, String>{
+            for (final row in allRows)
+              if (row['question_type'] != null)
+                row['question_type'].toString():
+                    _questionTypeLabel(row['question_type'].toString()),
+          };
+          final examTypes = _examTypeOptions(allRows);
+          final screenWidth = MediaQuery.sizeOf(context).width;
+          final isNarrow = screenWidth < 600;
+          final fieldWidth = isNarrow
+              ? (screenWidth - 24).clamp(0.0, 560.0)
+              : ((screenWidth - 72) / 2).clamp(0.0, 560.0);
+
+          return CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                child: Column(
+                  children: [
+                    Card(
+                      margin: EdgeInsets.zero,
+                      child: ExpansionTile(
+                        leading: const Icon(Icons.filter_list),
+                        title: const Text('ফলাফল ফিল্টার'),
+                        subtitle: Text('$_activeFilterCountটি filter সক্রিয়'),
+                        initiallyExpanded: true,
+                        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _filterDropdown(
+                                  label: 'পরীক্ষা / প্রশ্ন',
+                                  allLabel: 'সব পরীক্ষা',
+                                  options: exams,
+                                  value: _examTitle,
+                                  onChanged: (value) => setState(() => _examTitle = value),
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _filterDropdown(
+                                  label: 'ক্যাটাগরি',
+                                  allLabel: 'সব ক্যাটাগরি',
+                                  options: categories,
+                                  value: _category,
+                                  onChanged: (value) => setState(() => _category = value),
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _filterDropdown(
+                                  label: 'প্রশ্নের ধরন',
+                                  allLabel: 'সব ধরন',
+                                  options: questionTypes,
+                                  value: _questionType,
+                                  onChanged: (value) => setState(() => _questionType = value),
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _filterDropdown(
+                                  label: 'Exam type',
+                                  allLabel: 'সব exam type',
+                                  options: examTypes,
+                                  value: _examType,
+                                  onChanged: (value) => setState(() => _examType = value),
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _filterDropdown(
+                                  label: 'Exam batch',
+                                  allLabel: 'সব ব্যাচ',
+                                  options: batches,
+                                  value: _batchId,
+                                  onChanged: (value) => setState(() => _batchId = value),
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: OutlinedButton.icon(
+                                  onPressed: _selectDateRange,
+                                  icon: const Icon(Icons.calendar_month_outlined),
+                                  label: Text(
+                                    _dateLabel(_dateRange),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: _activeFilterCount == 0 ? null : _clearFilters,
+                              icon: const Icon(Icons.restart_alt),
+                              label: const Text('সব filter মুছুন'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 8,
+                      children: [
+                        Text(
+                          '${rows.length} জন অংশগ্রহণকারী',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        FilledButton.icon(
+                          onPressed: rows.isEmpty || _printing
+                              ? null
+                              : () => _printResults(rows),
+                          icon: _printing
+                              ? const SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.print_outlined),
+                          label: const Text('PDF / Print'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                ),
+              ),
+              if (snapshot.hasError)
+                SliverToBoxAdapter(
+                  child: _AdminError(message: snapshot.error.toString()),
+                )
+              else if (snapshot.connectionState == ConnectionState.waiting)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (rows.isEmpty)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _EmptyAdminState(
+                    text: 'এই filter-এ কোনো অংশগ্রহণকারী পাওয়া যায়নি।',
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => _resultCard(rows[index]),
+                      childCount: rows.length,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -457,7 +955,10 @@ class AdminNotificationsPage extends StatefulWidget {
 class _AdminNotificationsPageState extends State<AdminNotificationsPage> {
   final _titleController = TextEditingController();
   final _messageController = TextEditingController();
+  final _buttonLabelController = TextEditingController();
+  final _buttonUrlController = TextEditingController();
   final _items = <AppNotification>[];
+  String? _targetCategory;
   bool _isLoading = true;
   bool _isPublishing = false;
   String? _errorMessage;
@@ -495,24 +996,45 @@ class _AdminNotificationsPageState extends State<AdminNotificationsPage> {
   void dispose() {
     _titleController.dispose();
     _messageController.dispose();
+    _buttonLabelController.dispose();
+    _buttonUrlController.dispose();
     super.dispose();
   }
 
   Future<void> _publish() async {
     if (_isPublishing ||
         _titleController.text.trim().isEmpty ||
-        _messageController.text.trim().isEmpty) return;
+        _messageController.text.trim().isEmpty) {
+      return;
+    }
     final title = _titleController.text.trim();
     final message = _messageController.text.trim();
+    final buttonLabel = _buttonLabelController.text.trim();
+    final buttonUrl = _buttonUrlController.text.trim();
+    final buttonUri = Uri.tryParse(buttonUrl);
+    if (buttonLabel.isEmpty ||
+        buttonUri == null ||
+        !buttonUri.hasAuthority ||
+        (buttonUri.scheme != 'http' && buttonUri.scheme != 'https')) {
+      setState(() => _errorMessage = 'বাটনের নাম এবং সঠিক HTTP/HTTPS URL দিন।');
+      return;
+    }
     setState(() => _isPublishing = true);
     try {
-      final item =
-          await _notificationService.create(title: title, message: message);
+      final item = await _notificationService.create(
+        title: title,
+        message: message,
+        targetCategory: _targetCategory,
+        buttonLabel: buttonLabel,
+        buttonUrl: buttonUrl,
+      );
       if (!mounted) return;
       setState(() {
         _items.insert(0, item);
         _titleController.clear();
         _messageController.clear();
+        _buttonLabelController.clear();
+        _buttonUrlController.clear();
         _errorMessage = null;
       });
     } catch (error) {
@@ -555,6 +1077,28 @@ class _AdminNotificationsPageState extends State<AdminNotificationsPage> {
               controller: _messageController,
               maxLines: 4,
               decoration: const InputDecoration(labelText: 'Message')),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: _targetCategory ?? '',
+            decoration: const InputDecoration(labelText: 'কারা পাবেন'),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('সব ইউজার')),
+              for (final category in preparationCategoryNames)
+                DropdownMenuItem(value: category, child: Text(category)),
+            ],
+            onChanged: (value) => setState(() {
+              _targetCategory = value == null || value.isEmpty ? null : value;
+            }),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+              controller: _buttonLabelController,
+              decoration: const InputDecoration(labelText: 'বাটনের নাম')),
+          const SizedBox(height: 12),
+          TextField(
+              controller: _buttonUrlController,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(labelText: 'বাটনের URL')),
           const SizedBox(height: 16),
           FilledButton.icon(
               onPressed: _isPublishing ? null : _publish,
@@ -572,7 +1116,8 @@ class _AdminNotificationsPageState extends State<AdminNotificationsPage> {
               child: ListTile(
                 leading: const Icon(Icons.notifications_none),
                 title: Text(item.title),
-                subtitle: Text(item.message),
+                subtitle: Text(
+                  '${item.targetCategory ?? 'সব ইউজার'} · ${item.message}'),
                 trailing: IconButton(
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () => _removeItem(item)),

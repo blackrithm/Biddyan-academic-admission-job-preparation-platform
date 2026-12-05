@@ -11,16 +11,120 @@ export class ExamController {
     const examId = req.query.examId as string | undefined;
     try {
       const result = await pool.query(`
-        SELECT a.id, a.exam_id, a.user_id, a.score, a.correct_count,
-               a.wrong_count, a.rank, a.submitted_at,
-               e.title AS exam_title, u.display_name, u.phone_number
-        FROM user_exam_attempts a
-        JOIN exams e ON e.id = a.exam_id
-        LEFT JOIN users u ON u.id = a.user_id
-        ${examId ? 'WHERE a.exam_id = $1' : ''}
-        ORDER BY a.submitted_at DESC
-        LIMIT 200;
-      `, examId ? [examId] : []);
+        WITH RECURSIVE topic_categories AS (
+          SELECT topic.id AS topic_id,
+                 topic.question_type,
+                 COALESCE(root.name, topic.name) AS category_name
+          FROM topics topic
+          LEFT JOIN LATERAL (
+            WITH RECURSIVE ancestors AS (
+              SELECT id, name, parent_id
+              FROM topics WHERE id = topic.id
+              UNION ALL
+              SELECT parent.id, parent.name, parent.parent_id
+              FROM topics parent
+              INNER JOIN ancestors child ON child.parent_id = parent.id
+            )
+            SELECT name FROM ancestors
+            WHERE parent_id IS NULL
+            LIMIT 1
+          ) root ON TRUE
+        ), exam_batch_metadata AS (
+          SELECT relation.exam_id,
+                 JSONB_AGG(DISTINCT JSONB_BUILD_OBJECT(
+                   'id', batch.id::text,
+                   'name', batch.name,
+                   'examType', batch.exam_type
+                 )) AS batches
+          FROM exam_batch_exams relation
+          INNER JOIN exam_batches batch ON batch.id = relation.batch_id
+          GROUP BY relation.exam_id
+        ), result_rows AS (
+          SELECT attempt.id::text AS id,
+                 attempt.exam_id::text AS exam_id,
+                 attempt.user_id::text AS user_id,
+                 attempt.score,
+                 attempt.correct_count,
+                 attempt.wrong_count,
+                 attempt.rank,
+                 attempt.submitted_at,
+                 exam.title AS exam_title,
+                 profile.display_name,
+                 profile.phone_number,
+                 category.category_name,
+                 COALESCE(category.question_type, 'mcq') AS question_type,
+                 COALESCE(batch.batches, '[]'::jsonb) AS batches,
+                 NULL::int AS submitted_count,
+                 NULL::text AS review_status,
+                 TRUE AS editable
+          FROM user_exam_attempts attempt
+          INNER JOIN exams exam ON exam.id = attempt.exam_id
+          LEFT JOIN users profile ON profile.id = attempt.user_id
+          LEFT JOIN topic_categories category ON category.topic_id = exam.topic_id
+          LEFT JOIN exam_batch_metadata batch ON batch.exam_id = exam.id
+
+          UNION ALL
+
+          SELECT CONCAT('written-batch:', submission.batch_id, ':', submission.exam_id, ':', submission.user_id) AS id,
+                 submission.exam_id::text AS exam_id,
+                 submission.user_id::text AS user_id,
+                 CASE WHEN BOOL_AND(submission.marks_awarded IS NOT NULL)
+                      THEN SUM(submission.marks_awarded) END AS score,
+                 NULL::int AS correct_count,
+                 NULL::int AS wrong_count,
+                 NULL::int AS rank,
+                 MAX(submission.submitted_at) AS submitted_at,
+                 exam.title AS exam_title,
+                 profile.display_name,
+                 profile.phone_number,
+                 category.category_name,
+                 'written'::text AS question_type,
+                 JSONB_BUILD_ARRAY(JSONB_BUILD_OBJECT(
+                   'id', batch.id::text,
+                   'name', batch.name,
+                   'examType', batch.exam_type
+                 )) AS batches,
+                 COUNT(*)::int AS submitted_count,
+                 CASE WHEN BOOL_AND(submission.marks_awarded IS NOT NULL)
+                      THEN 'reviewed' ELSE 'pending' END AS review_status,
+                 FALSE AS editable
+          FROM written_exam_answer_submissions submission
+          INNER JOIN exams exam ON exam.id = submission.exam_id
+          INNER JOIN exam_batches batch ON batch.id = submission.batch_id
+          INNER JOIN users profile ON profile.id = submission.user_id
+          LEFT JOIN topic_categories category ON category.topic_id = exam.topic_id
+          GROUP BY submission.batch_id, submission.exam_id, submission.user_id,
+                   exam.title, profile.display_name, profile.phone_number,
+                   category.category_name, batch.id, batch.name, batch.exam_type
+
+          UNION ALL
+
+          SELECT submission.id::text AS id,
+                 NULL::text AS exam_id,
+                 submission.user_id::text AS user_id,
+                 NULL::numeric AS score,
+                 NULL::int AS correct_count,
+                 NULL::int AS wrong_count,
+                 NULL::int AS rank,
+                 submission.submitted_at,
+                 CONCAT(category.category_name, ' / ', topic.name) AS exam_title,
+                 profile.display_name,
+                 profile.phone_number,
+                 category.category_name,
+                 'written'::text AS question_type,
+                 '[]'::jsonb AS batches,
+                 JSONB_ARRAY_LENGTH(submission.answers)::int AS submitted_count,
+                 submission.review_status,
+                 FALSE AS editable
+          FROM written_exam_submissions submission
+          INNER JOIN topics topic ON topic.id = submission.topic_id
+          INNER JOIN topic_categories category ON category.topic_id = topic.id
+          LEFT JOIN users profile ON profile.id = submission.user_id
+        )
+        SELECT * FROM result_rows
+        WHERE ($1::text IS NULL OR exam_id = $1)
+        ORDER BY submitted_at DESC;
+      `, [examId ?? null]);
       return res.status(200).json(result.rows);
     } catch (error: any) {
       return res.status(500).json({ error: error.message });
@@ -192,18 +296,116 @@ export class ExamController {
   static async getExams(req: Request, res: Response) {
     try {
       const query = `
-        SELECT e.*, t.name as topic_name,
+        SELECT e.*, t.name as topic_name, t.question_type,
                COUNT(eq.question_id)::int as question_count
         FROM exams e
         LEFT JOIN topics t ON e.topic_id = t.id
         LEFT JOIN exam_questions eq ON eq.exam_id = e.id
-        GROUP BY e.id, t.name
+        GROUP BY e.id, t.name, t.question_type
         ORDER BY e.created_at DESC;
       `;
       const result = await pool.query(query);
       return res.status(200).json(result.rows);
     } catch (error: any) {
       console.error('Error listing exams:', error);
+      return res.status(500).json({ error: error.message });
+    }
+  }
+
+  static async getAdminExams(_req: Request, res: Response) {
+    try {
+      const result = await pool.query(`
+        SELECT e.*, topic.name AS topic_name,
+               topic.question_type,
+               (SELECT COUNT(*)::int
+                FROM exam_questions question_link
+                WHERE question_link.exam_id = e.id) AS mcq_question_count,
+               COALESCE(written.question_count, 0)::int AS written_question_count
+        FROM exams e
+        LEFT JOIN topics topic ON topic.id = e.topic_id
+        LEFT JOIN LATERAL (
+          WITH RECURSIVE topic_tree AS (
+            SELECT e.topic_id AS id WHERE e.topic_id IS NOT NULL
+            UNION ALL
+            SELECT child.id
+            FROM topics child
+            JOIN topic_tree parent ON child.parent_id = parent.id
+          )
+          SELECT COUNT(*) AS question_count
+          FROM written_questions question
+          JOIN topic_tree ON topic_tree.id = question.topic_id
+        ) written ON TRUE
+        ORDER BY e.created_at DESC;
+      `);
+      return res.status(200).json(result.rows);
+    } catch (error: any) {
+      console.error('Error listing admin exams:', error);
+      return res.status(500).json({ error: error.message });
+    }
+  }
+
+  static async updateAdminExam(req: Request, res: Response) {
+    const examId = req.params.id;
+    const { title, totalMarks, passMark, negativeMarking, duration, isLive, startsAt, endsAt } = req.body;
+    const parsedTotalMarks = Number(totalMarks);
+    const parsedPassMark = Number(passMark);
+    const parsedNegativeMarking = Number(negativeMarking);
+    const parsedDuration = Number(duration);
+    const parsedStart = startsAt ? new Date(startsAt) : null;
+    const parsedEnd = endsAt ? new Date(endsAt) : null;
+    if (typeof title !== 'string' || !title.trim() ||
+        !Number.isFinite(parsedTotalMarks) || parsedTotalMarks <= 0 ||
+        !Number.isFinite(parsedPassMark) || parsedPassMark < 0 || parsedPassMark > parsedTotalMarks ||
+        !Number.isFinite(parsedNegativeMarking) || parsedNegativeMarking < 0 ||
+        !Number.isInteger(parsedDuration) || parsedDuration <= 0 ||
+        (parsedStart && Number.isNaN(parsedStart.getTime())) ||
+        (parsedEnd && Number.isNaN(parsedEnd.getTime())) ||
+        (parsedStart && parsedEnd && parsedEnd <= parsedStart)) {
+      return res.status(400).json({ error: 'পরীক্ষার তথ্যগুলো সঠিকভাবে পূরণ করুন' });
+    }
+
+    try {
+      const result = await pool.query(`
+        UPDATE exams
+        SET title = $1, total_marks = $2, pass_mark = $3,
+            negative_marking_per_wrong = $4, duration_minutes = $5,
+            is_live = $6, starts_at = $7, ends_at = $8
+        WHERE id = $9
+        RETURNING *;
+      `, [
+        title.trim(), parsedTotalMarks, parsedPassMark, parsedNegativeMarking,
+        parsedDuration, Boolean(isLive), parsedStart, parsedEnd, examId,
+      ]);
+      if (result.rows.length === 0) return res.status(404).json({ error: 'Exam not found' });
+      return res.status(200).json(result.rows[0]);
+    } catch (error: any) {
+      console.error('Error updating admin exam:', error);
+      return res.status(500).json({ error: error.message });
+    }
+  }
+
+  static async deleteAdminExam(req: Request, res: Response) {
+    const examId = req.params.id;
+    try {
+      const related = await pool.query(`
+        SELECT EXISTS (SELECT 1 FROM user_exam_attempts WHERE exam_id = $1) AS has_attempts,
+               EXISTS (SELECT 1 FROM exam_batch_exams WHERE exam_id = $1) AS has_batch_schedule,
+               EXISTS (
+                 SELECT 1 FROM written_exam_answer_submissions WHERE exam_id = $1
+               ) AS has_written_submissions;
+      `, [examId]);
+      if (related.rows.length === 0) return res.status(404).json({ error: 'Exam not found' });
+      const record = related.rows[0];
+      if (record.has_attempts || record.has_batch_schedule || record.has_written_submissions) {
+        return res.status(409).json({
+          error: 'এই পরীক্ষায় attempt, written submission বা batch schedule আছে; আগে সেগুলো সরান',
+        });
+      }
+      const result = await pool.query('DELETE FROM exams WHERE id = $1 RETURNING id;', [examId]);
+      if (result.rows.length === 0) return res.status(404).json({ error: 'Exam not found' });
+      return res.status(200).json({ deleted: true, id: result.rows[0].id });
+    } catch (error: any) {
+      console.error('Error deleting admin exam:', error);
       return res.status(500).json({ error: error.message });
     }
   }
@@ -268,7 +470,6 @@ export class ExamController {
           SELECT 1 FROM exam_batch_exams be
           JOIN exam_batch_enrollments en ON en.batch_id = be.batch_id
           WHERE be.exam_id = $1 AND en.user_id = $2
-            AND NOW() >= be.starts_at AND NOW() < be.ends_at
         ) AS has_access,
         EXISTS (
           SELECT 1 FROM exam_batch_exams be WHERE be.exam_id = $1
@@ -277,7 +478,6 @@ export class ExamController {
           SELECT 1 FROM exam_batch_exams be
           JOIN exam_batches b ON b.id = be.batch_id
           WHERE be.exam_id = $1 AND b.demo_exam_ids @> ARRAY[$1::uuid]
-            AND NOW() >= be.starts_at AND NOW() < be.ends_at
         ) AS is_demo
       `, [examId, (req as AuthenticatedRequest).auth?.userId ?? null]);
       const batchStatus = batchAccess.rows[0];
@@ -591,7 +791,6 @@ export class ExamController {
           SELECT 1 FROM exam_batch_exams be
           JOIN exam_batch_enrollments en ON en.batch_id = be.batch_id
           WHERE be.exam_id = $1 AND en.user_id = $2
-            AND NOW() >= be.starts_at AND NOW() < be.ends_at
         ) AS has_access,
         EXISTS (
           SELECT 1 FROM exam_batch_exams be WHERE be.exam_id = $1
@@ -600,7 +799,6 @@ export class ExamController {
           SELECT 1 FROM exam_batch_exams be
           JOIN exam_batches b ON b.id = be.batch_id
           WHERE be.exam_id = $1 AND b.demo_exam_ids @> ARRAY[$1::uuid]
-            AND NOW() >= be.starts_at AND NOW() < be.ends_at
         ) AS is_demo
       `, [examId, (req as AuthenticatedRequest).auth?.userId ?? null]);
       const batchStatus = batchAccess.rows[0];

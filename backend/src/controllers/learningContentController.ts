@@ -245,9 +245,9 @@ export class LearningContentController {
       removeUploadedFiles(files);
       return res.status(400).json({ error: 'একটি topic নির্বাচন বা তৈরি করুন' });
     }
-    if (!Array.isArray(items) || items.length === 0 || items.length > 500) {
+    if (!Array.isArray(items) || items.length === 0 || items.length > 1500) {
       removeUploadedFiles(files);
-      return res.status(400).json({ error: '১ থেকে ৫০০টি item upload করুন' });
+      return res.status(400).json({ error: '১ থেকে ১৫০০টি item upload করুন' });
     }
 
     const parsedItems = items.map((item: unknown, index: number) => {

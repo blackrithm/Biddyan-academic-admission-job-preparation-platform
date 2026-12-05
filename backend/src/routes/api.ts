@@ -6,7 +6,7 @@ import { ExamController } from '../controllers/examController';
 import { optionalAuth, requireAdmin, requireAuth } from '../middleware/auth';
 import { ProfileController } from '../controllers/profileController';
 import { RoutineController } from '../controllers/routineController';
-import { WrittenQuestionController } from '../controllers/writtenQuestionController';
+import { WrittenQuestionController, writtenAnswerUpload } from '../controllers/writtenQuestionController';
 import { ExamBatchController } from '../controllers/examBatchController';
 import { NotificationController } from '../controllers/notificationController';
 import { BookController } from '../controllers/bookController';
@@ -17,6 +17,8 @@ import { LearningContentController, learningImageUpload } from '../controllers/l
 import { TopicVideoController } from '../controllers/topicVideoController';
 import { CourseController, courseCoverUpload } from '../controllers/courseController';
 import { BookmarkController } from '../controllers/bookmarkController';
+import { UserManagementController } from '../controllers/userManagementController';
+import { QuestionBankController } from '../controllers/questionBankController';
 
 const router = Router();
 const publicationUploadFields = publicationUpload.fields([
@@ -59,24 +61,20 @@ router.get('/profile/recent-activity', requireAuth, ProfileController.getRecentA
 router.put('/profile', requireAuth, ProfileController.updateProfile);
 router.put('/profile/password', requireAuth, ProfileController.changePassword);
 
-// --- USER BOOKMARKS ---
 router.get('/bookmarks', requireAuth, BookmarkController.list);
 router.post('/bookmarks', requireAuth, BookmarkController.add);
 router.delete('/bookmarks/:itemType/:itemId', requireAuth, BookmarkController.remove);
 
-// --- NOTIFICATIONS ---
 router.get('/notifications', NotificationController.list);
 router.post('/notifications', requireAdmin, NotificationController.create);
 router.delete('/notifications/:id', requireAdmin, NotificationController.remove);
 
-// --- PUBLICATIONS ---
 router.get('/publications', PublicationController.list);
 router.post('/publications', requireAdmin, handlePublicationUpload, PublicationController.create);
 router.get('/publications/:id/pdf', PublicationController.pdf);
 router.get('/publications/:id', PublicationController.getById);
 router.delete('/publications/:id', requireAdmin, PublicationController.remove);
 
-// --- REAL VIVA ---
 router.get('/vivas', VivaController.list);
 router.get('/vivas/:id', VivaController.get);
 router.get('/admin/vivas', requireAdmin, VivaController.listAdmin);
@@ -85,14 +83,12 @@ router.post('/admin/vivas', requireAdmin, VivaController.create);
 router.put('/admin/vivas/:id', requireAdmin, VivaController.update);
 router.delete('/admin/vivas/:id', requireAdmin, VivaController.remove);
 
-// --- MAP QUESTIONS ---
 router.get('/maps', MapQuestionController.list);
 router.get('/maps/subtopics', MapQuestionController.subtopics);
 router.get('/admin/map-questions', requireAdmin, MapQuestionController.listAdmin);
 router.post('/admin/map-questions', requireAdmin, MapQuestionController.saveBatch);
 router.delete('/admin/map-questions/:id', requireAdmin, MapQuestionController.remove);
 
-// --- LEARNING CONTENT ---
 router.get('/learning-content', LearningContentController.list);
 router.get('/learning-content/:id', LearningContentController.detail);
 router.get('/admin/learning-content', requireAdmin, LearningContentController.listAdmin);
@@ -110,20 +106,12 @@ router.post(
 );
 router.delete('/admin/learning-content/:id', requireAdmin, LearningContentController.remove);
 
-// --- TOPIC VIDEOS ---
 router.get('/topic-videos', TopicVideoController.list);
 router.get('/admin/topic-videos', requireAdmin, TopicVideoController.list);
 router.post('/admin/topic-videos', requireAdmin, TopicVideoController.create);
 router.put('/admin/topic-videos/:id', requireAdmin, TopicVideoController.update);
 router.delete('/admin/topic-videos/:id', requireAdmin, TopicVideoController.remove);
 
-// --- STUDY ROUTINE ---
-router.get('/routine', requireAuth, RoutineController.list);
-router.post('/routine', requireAuth, RoutineController.create);
-router.put('/routine/:id', requireAuth, RoutineController.update);
-router.delete('/routine/:id', requireAuth, RoutineController.remove);
-
-// --- BOOK MAKER ---
 router.get('/books', BookController.listPublished);
 router.get('/books/:id', BookController.getPublished);
 router.get('/admin/books', requireAdmin, BookController.listAdmin);
@@ -132,6 +120,12 @@ router.get('/admin/books/:id', requireAdmin, BookController.getAdmin);
 router.put('/admin/books/:id', requireAdmin, BookController.update);
 router.delete('/admin/books/:id', requireAdmin, BookController.remove);
 
+// --- STUDY ROUTINE ---
+router.get('/routine', requireAuth, RoutineController.list);
+router.post('/routine', requireAuth, RoutineController.create);
+router.put('/routine/:id', requireAuth, RoutineController.update);
+router.delete('/routine/:id', requireAuth, RoutineController.remove);
+
 // --- TOPICS (CATEGORIES) ROUTES ---
 router.post('/topics', requireAdmin, TopicController.createTopic);
 router.get('/topics/tree', TopicController.getTopicsTree);
@@ -139,6 +133,7 @@ router.get('/topics/flat', TopicController.getTopicsFlat);
 router.put('/topics/reorder', requireAdmin, TopicController.reorderTopics);
 router.put('/topics/:id/move', requireAdmin, TopicController.moveTopic);
 router.post('/topics/:id/copy-subtopics', requireAdmin, TopicController.copyTopicChildren);
+router.post('/topics/:id/copy', requireAdmin, TopicController.copyTopic);
 router.put('/topics/:id', requireAdmin, TopicController.updateTopic);
 router.delete('/topics/:id', requireAdmin, TopicController.deleteTopic);
 
@@ -150,13 +145,21 @@ router.get('/questions/:id', QuestionController.getQuestionById);
 router.put('/questions/:id', requireAdmin, QuestionController.updateQuestion);
 router.delete('/questions/:id', requireAdmin, QuestionController.deleteQuestion);
 
-// --- WRITTEN QUESTIONS ---
 router.get('/written-questions', WrittenQuestionController.list);
 router.post('/written-questions', requireAdmin, WrittenQuestionController.create);
 router.post('/written-question-sets', requireAdmin, WrittenQuestionController.createSet);
-router.post('/written-exams/:topicId/submit', WrittenQuestionController.submit);
+router.post('/written-exams/:topicId/submit', requireAuth, WrittenQuestionController.submit);
+router.get('/written-exams/my-answers', requireAuth, WrittenQuestionController.myAnswers);
+router.post(
+	'/exam-batches/:batchId/exams/:examId/questions/:questionId/answers',
+	requireAuth,
+	writtenAnswerUpload.single('answer'),
+	WrittenQuestionController.uploadAnswer,
+);
+router.get('/admin/written-exam-answers', requireAdmin, WrittenQuestionController.listAdminAnswers);
+router.put('/admin/written-exam-answers/:submissionId', requireAdmin, WrittenQuestionController.reviewAnswer);
 
-// --- EXAMS ENGINE ROUTES ---
+router.get('/admin/exam-batches', requireAdmin, ExamBatchController.list);
 router.get('/exam-batches', ExamBatchController.list);
 router.get('/exam-batches/mine', requireAuth, ExamBatchController.mine);
 router.get('/admin/exam-batch-payments', requireAdmin, ExamBatchController.listPayments);
@@ -168,7 +171,6 @@ router.put('/exam-batches/:batchId', requireAdmin, ExamBatchController.update);
 router.post('/exam-batches/:batchId/enroll', requireAuth, ExamBatchController.enroll);
 router.post('/exam-batches/:batchId/payments', requireAuth, ExamBatchController.submitPayment);
 
-// --- VIDEO COURSES ---
 router.get('/courses', optionalAuth, CourseController.list);
 router.get('/courses/mine', requireAuth, CourseController.mine);
 router.get('/courses/:courseId', optionalAuth, CourseController.get);
@@ -183,17 +185,30 @@ router.put('/admin/courses/:courseId', requireAdmin, handleCourseCoverUpload, Co
 router.delete('/admin/courses/:courseId', requireAdmin, CourseController.remove);
 router.get('/admin/course-payments', requireAdmin, CourseController.adminPayments);
 router.put('/admin/course-payments/:paymentId', requireAdmin, CourseController.reviewPayment);
+
+router.get('/admin/users', requireAdmin, UserManagementController.list);
+router.post('/admin/users', requireAdmin, UserManagementController.create);
+router.put('/admin/users/:userId', requireAdmin, UserManagementController.update);
+router.delete('/admin/users/:userId', requireAdmin, UserManagementController.remove);
+router.get('/admin/question-bank-sets', requireAdmin, QuestionBankController.listSets);
+router.put('/admin/question-bank-sets/:type/:setId', requireAdmin, QuestionBankController.renameSet);
+router.delete('/admin/question-bank-sets/:type/:setId', requireAdmin, QuestionBankController.deleteSet);
+
+// --- EXAMS ENGINE ROUTES ---
 router.post('/exams', requireAdmin, ExamController.createExam);
 // Practice exams generated from a published question set are available to
 // guests as well as signed-in users.
 router.post('/exams/from-question-set', ExamController.createExam);
 router.get('/admin/exam-results', requireAdmin, ExamController.getAdminResults);
 router.put('/admin/exam-results/:attemptId', requireAdmin, ExamController.updateAdminResult);
+router.get('/admin/exams', requireAdmin, ExamController.getAdminExams);
+router.put('/admin/exams/:id', requireAdmin, ExamController.updateAdminExam);
+router.delete('/admin/exams/:id', requireAdmin, ExamController.deleteAdminExam);
 router.get('/exams', ExamController.getExams);
 router.get('/exams/mine', requireAuth, ExamController.getMyExams);
-router.get('/exams/:id', optionalAuth, ExamController.getExamById);
+router.get('/exams/:id', ExamController.getExamById);
 router.post('/exams/generate-dynamic', requireAuth, ExamController.generateDynamicExam);
-router.post('/exams/:examId/submit', optionalAuth, ExamController.submitExam);
+router.post('/exams/:examId/submit', ExamController.submitExam);
 router.get('/exams/:examId/leaderboard', ExamController.getExamLeaderboard);
 router.get('/exams/:examId/participants', requireAuth, ExamController.getExamParticipants);
 

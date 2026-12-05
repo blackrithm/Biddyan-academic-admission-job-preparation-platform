@@ -52,11 +52,27 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
           future: _words,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('শব্দভান্ডার', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    SizedBox(height: 12),
+                    CircularProgressIndicator(),
+                  ],
+                ),
+              );
             }
             if (snapshot.hasError) {
-              return Center(
-                child: Text('Vocabulary লোড হয়নি: ${snapshot.error}'),
+              return const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('শব্দভান্ডার', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    SizedBox(height: 8),
+                    Text('Vocabulary লোড করা যায়নি'),
+                  ],
+                ),
               );
             }
 
@@ -101,11 +117,6 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _VocabularyHeader(
-                            wordCount: words.length,
-                            favoriteCount: _favoriteIds.length,
-                          ),
-                          const SizedBox(height: 14),
                           Row(
                             children: [
                               Expanded(
@@ -321,142 +332,6 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
   void _toggleExpanded(String id) => setState(() {
         if (!_expandedIds.add(id)) _expandedIds.remove(id);
       });
-}
-
-class _VocabularyHeader extends StatelessWidget {
-  const _VocabularyHeader({
-    required this.wordCount,
-    required this.favoriteCount,
-  });
-
-  final int wordCount;
-  final int favoriteCount;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppConstants.primary.withValues(alpha: .08)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1000343A),
-              blurRadius: 16,
-              offset: Offset(0, 5),
-            ),
-          ],
-        ),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          runSpacing: 14,
-          spacing: 16,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppConstants.primary,
-                    borderRadius: BorderRadius.circular(15),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x2600343A),
-                        blurRadius: 10,
-                        offset: Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.menu_book_rounded,
-                    color: Colors.white,
-                    size: 25,
-                  ),
-                ),
-                const SizedBox(width: 13),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'শব্দভান্ডার',
-                        style: TextStyle(
-                          color: AppConstants.primary,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        'শব্দে ট্যাপ করুন — অর্থ, প্রতিশব্দ, বিপরীত শব্দ ও উদাহরণ দেখুন',
-                        style: TextStyle(
-                          color: AppConstants.mutedText,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _CountPill(
-                  icon: Icons.menu_book_outlined,
-                  label: '$wordCountটি শব্দ',
-                ),
-                _CountPill(
-                  icon: Icons.star_outline_rounded,
-                  label: '$favoriteCountটি পছন্দ',
-                  color: AppConstants.golden,
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-}
-
-class _CountPill extends StatelessWidget {
-  const _CountPill({
-    required this.icon,
-    required this.label,
-    this.color = AppConstants.primary,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          border: Border.all(color: AppConstants.background),
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      );
 }
 
 class _FilterPill extends StatelessWidget {

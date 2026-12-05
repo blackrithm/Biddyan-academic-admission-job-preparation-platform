@@ -37,10 +37,28 @@ class _PublicationsScreenState extends State<PublicationsScreen> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('চাকরি / রুটিন / ফলাফল', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                  SizedBox(height: 12),
+                  CircularProgressIndicator(),
+                ],
+              ),
+            );
           }
           if (snapshot.hasError) {
-            return Center(child: Text('লোড করা যায়নি: ${snapshot.error}'));
+            return const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('চাকরি / রুটিন / ফলাফল', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                  SizedBox(height: 8),
+                  Text('কন্টেন্ট লোড করা যায়নি'),
+                ],
+              ),
+            );
           }
 
           final items = (snapshot.data ?? const <PublicationItem>[])

@@ -29,11 +29,16 @@ ALTER TABLE exam_batches ALTER COLUMN sort_order SET NOT NULL;
 CREATE TABLE IF NOT EXISTS exam_batch_exams (
     batch_id UUID NOT NULL REFERENCES exam_batches(id) ON DELETE CASCADE,
     exam_id UUID NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-    starts_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    ends_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    title VARCHAR(255),
+    group_name VARCHAR(100),
+    starts_at TIMESTAMP WITH TIME ZONE,
+    ends_at TIMESTAMP WITH TIME ZONE,
     PRIMARY KEY (batch_id, exam_id),
     CHECK (ends_at > starts_at)
 );
+
+ALTER TABLE exam_batch_exams ADD COLUMN IF NOT EXISTS title VARCHAR(255);
+ALTER TABLE exam_batch_exams ADD COLUMN IF NOT EXISTS group_name VARCHAR(100);
 
 CREATE INDEX IF NOT EXISTS idx_exam_batch_exams_schedule
     ON exam_batch_exams(starts_at, ends_at);

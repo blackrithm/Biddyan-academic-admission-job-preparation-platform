@@ -4,21 +4,34 @@ import { AuthenticatedRequest } from '../middleware/auth';
 
 const paymentProviders = ['bkash', 'nagad', 'rocket'];
 const paymentReceiver = '01301051585';
+const batchQuestionTypes = ['mcq', 'written', 'both'];
 
 function normalizedPaymentNumber(value: unknown) {
   return String(value ?? '').replace(/[\s-]/g, '').replace(/^\+?88/, '');
+}
+
+function optionalCount(value: unknown): number | null | undefined {
+  if (value === undefined || value === null || value === '') return null;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
 export class ExamBatchController {
   static async list(_req: Request, res: Response) {
     try {
       const result = await pool.query(`
-        SELECT b.*, COUNT(DISTINCT be.exam_id)::int AS exam_count,
-           COUNT(DISTINCT en.user_id)::int AS enrolled_count,
-           COALESCE(
-             ARRAY_AGG(DISTINCT t.question_type) FILTER (WHERE t.question_type IS NOT NULL),
-             ARRAY[]::VARCHAR[]
-           ) AS question_types
+          SELECT b.*,
+            COALESCE(b.exam_count_override, COUNT(DISTINCT be.exam_id)::int) AS exam_count,
+            COALESCE(b.enrolled_count_override, COUNT(DISTINCT en.user_id)::int) AS enrolled_count,
+           CASE b.batch_question_type
+             WHEN 'mcq' THEN ARRAY['mcq']::VARCHAR[]
+             WHEN 'written' THEN ARRAY['written']::VARCHAR[]
+             WHEN 'both' THEN ARRAY['mcq', 'written']::VARCHAR[]
+             ELSE COALESCE(
+               ARRAY_AGG(DISTINCT t.question_type) FILTER (WHERE t.question_type IS NOT NULL),
+               ARRAY[]::VARCHAR[]
+             )
+           END AS question_types
         FROM exam_batches b
         LEFT JOIN exam_batch_exams be ON be.batch_id = b.id
          LEFT JOIN exams e ON e.id = be.exam_id
@@ -38,15 +51,17 @@ export class ExamBatchController {
     try {
       const userId = (req as AuthenticatedRequest).auth!.userId;
       const result = await pool.query(`
-        SELECT b.*, COUNT(DISTINCT be.exam_id)::int AS exam_count,
-               COUNT(DISTINCT en.user_id)::int AS enrolled_count
+         SELECT b.*,
+           COALESCE(b.exam_count_override, COUNT(DISTINCT be.exam_id)::int) AS exam_count,
+           COALESCE(b.enrolled_count_override, COUNT(DISTINCT en.user_id)::int) AS enrolled_count,
+           MAX(mine.enrolled_at) AS enrolled_at
         FROM exam_batch_enrollments mine
         JOIN exam_batches b ON b.id = mine.batch_id
         LEFT JOIN exam_batch_exams be ON be.batch_id = b.id
         LEFT JOIN exam_batch_enrollments en ON en.batch_id = b.id
         WHERE mine.user_id = $1
         GROUP BY b.id
-        ORDER BY mine.enrolled_at DESC
+        ORDER BY MAX(mine.enrolled_at) DESC
       `, [userId]);
       return res.status(200).json(result.rows);
     } catch (error: any) {
@@ -57,12 +72,26 @@ export class ExamBatchController {
   static async getById(req: Request, res: Response) {
     try {
       const batch = await pool.query(`
-        SELECT b.*, COUNT(DISTINCT en.user_id)::int AS enrolled_count,
+         SELECT b.*,
+           COALESCE(b.exam_count_override, COUNT(DISTINCT be.exam_id)::int) AS exam_count,
+           COALESCE(b.enrolled_count_override, COUNT(DISTINCT en.user_id)::int) AS enrolled_count,
+           CASE b.batch_question_type
+             WHEN 'mcq' THEN ARRAY['mcq']::VARCHAR[]
+             WHEN 'written' THEN ARRAY['written']::VARCHAR[]
+             WHEN 'both' THEN ARRAY['mcq', 'written']::VARCHAR[]
+             ELSE COALESCE(
+               ARRAY_AGG(DISTINCT t.question_type) FILTER (WHERE t.question_type IS NOT NULL),
+               ARRAY[]::VARCHAR[]
+             )
+           END AS question_types,
                EXISTS (
                  SELECT 1 FROM exam_batch_enrollments mine
                  WHERE mine.batch_id = b.id AND mine.user_id = $2
                ) AS is_enrolled
         FROM exam_batches b
+        LEFT JOIN exam_batch_exams be ON be.batch_id = b.id
+        LEFT JOIN exams e ON e.id = be.exam_id
+        LEFT JOIN topics t ON t.id = e.topic_id
         LEFT JOIN exam_batch_enrollments en ON en.batch_id = b.id
         WHERE b.id = $1 AND b.is_published = TRUE
         GROUP BY b.id
@@ -102,13 +131,27 @@ export class ExamBatchController {
   }
 
   static async create(req: Request, res: Response) {
-    const { name, examType, description = '', imageUrl = null, exams, price = 0, demoExamIds = [] } = req.body;
+    const {
+      name, examType, description = '', shortDescription = '', imageUrl = null,
+      exams, price = 0, originalPrice = null, examCountOverride,
+      enrolledCountOverride, batchQuestionType = null, demoExamIds = [],
+    } = req.body;
     if (!String(name ?? '').trim() || !String(examType ?? '').trim() || !Array.isArray(exams) || exams.length === 0) {
       return res.status(400).json({ error: 'name, examType and at least one scheduled exam are required' });
     }
     const batchPrice = Number(price);
-    if (!Number.isFinite(batchPrice) || batchPrice < 0 || !Array.isArray(demoExamIds)) {
-      return res.status(400).json({ error: 'price must be non-negative and demoExamIds must be an array' });
+    const batchOriginalPrice = originalPrice == null || originalPrice === ''
+      ? null
+      : Number(originalPrice);
+    const examCount = optionalCount(examCountOverride);
+    const enrolledCount = optionalCount(enrolledCountOverride);
+    if (!Number.isFinite(batchPrice) || batchPrice < 0 ||
+        (batchOriginalPrice !== null &&
+          (!Number.isFinite(batchOriginalPrice) || batchOriginalPrice < batchPrice)) ||
+        examCount === undefined || enrolledCount === undefined ||
+        (batchQuestionType !== null && !batchQuestionTypes.includes(batchQuestionType)) ||
+        !Array.isArray(demoExamIds)) {
+      return res.status(400).json({ error: 'Invalid price, count override, or demo exam list' });
     }
     const schedules = exams.map((item: any) => ({
       examId: String(item.examId ?? ''),
@@ -131,10 +174,17 @@ export class ExamBatchController {
       const order = await client.query('SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order FROM exam_batches');
       const createdBy = (req as AuthenticatedRequest).auth!.userId;
       const batchResult = await client.query(`
-        INSERT INTO exam_batches (name, exam_type, description, image_url, price, demo_exam_ids, sort_order, created_by)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        INSERT INTO exam_batches (
+          name, exam_type, description, short_description, image_url, price,
+          original_price, exam_count_override, enrolled_count_override,
+          batch_question_type, demo_exam_ids, sort_order, created_by
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
         RETURNING *
-      `, [String(name).trim(), String(examType).trim(), String(description).trim(), imageUrl, batchPrice, demoExamIds, order.rows[0].next_order, createdBy]);
+      `, [String(name).trim(), String(examType).trim(), String(description).trim(),
+        String(shortDescription).trim(), imageUrl, batchPrice, batchOriginalPrice,
+        examCount, enrolledCount, batchQuestionType, demoExamIds,
+        order.rows[0].next_order, createdBy]);
       const batch = batchResult.rows[0];
 
       for (const schedule of schedules) {
@@ -161,13 +211,27 @@ export class ExamBatchController {
   }
 
   static async update(req: Request, res: Response) {
-    const { name, examType, description = '', imageUrl = null, exams, price = 0, demoExamIds = [] } = req.body;
+    const {
+      name, examType, description = '', shortDescription = '', imageUrl = null,
+      exams, price = 0, originalPrice = null, examCountOverride,
+      enrolledCountOverride, batchQuestionType = null, demoExamIds = [],
+    } = req.body;
     if (!String(name ?? '').trim() || !String(examType ?? '').trim() || !Array.isArray(exams) || exams.length === 0) {
       return res.status(400).json({ error: 'name, examType and at least one scheduled exam are required' });
     }
     const batchPrice = Number(price);
-    if (!Number.isFinite(batchPrice) || batchPrice < 0 || !Array.isArray(demoExamIds)) {
-      return res.status(400).json({ error: 'price must be non-negative and demoExamIds must be an array' });
+    const batchOriginalPrice = originalPrice == null || originalPrice === ''
+      ? null
+      : Number(originalPrice);
+    const examCount = optionalCount(examCountOverride);
+    const enrolledCount = optionalCount(enrolledCountOverride);
+    if (!Number.isFinite(batchPrice) || batchPrice < 0 ||
+        (batchOriginalPrice !== null &&
+          (!Number.isFinite(batchOriginalPrice) || batchOriginalPrice < batchPrice)) ||
+        examCount === undefined || enrolledCount === undefined ||
+        (batchQuestionType !== null && !batchQuestionTypes.includes(batchQuestionType)) ||
+        !Array.isArray(demoExamIds)) {
+      return res.status(400).json({ error: 'Invalid price, count override, or demo exam list' });
     }
     const schedules = exams.map((item: any) => ({
       examId: String(item.examId ?? ''),
@@ -188,11 +252,15 @@ export class ExamBatchController {
       await client.query('BEGIN');
       const updated = await client.query(`
         UPDATE exam_batches
-        SET name = $1, exam_type = $2, description = $3, image_url = $4,
-            price = $5, demo_exam_ids = $6
-        WHERE id = $7
+        SET name = $1, exam_type = $2, description = $3, short_description = $4,
+            image_url = $5, price = $6, original_price = $7,
+            exam_count_override = $8, enrolled_count_override = $9,
+            batch_question_type = $10, demo_exam_ids = $11
+        WHERE id = $12
         RETURNING *
-      `, [String(name).trim(), String(examType).trim(), String(description).trim(), imageUrl, batchPrice, demoExamIds, req.params.batchId]);
+      `, [String(name).trim(), String(examType).trim(), String(description).trim(),
+        String(shortDescription).trim(), imageUrl, batchPrice, batchOriginalPrice,
+        examCount, enrolledCount, batchQuestionType, demoExamIds, req.params.batchId]);
       if (updated.rows.length === 0) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Exam batch not found' });

@@ -57,11 +57,27 @@ class _EnglishListScreenState extends State<EnglishListScreen> {
           future: _items,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('English List', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    SizedBox(height: 12),
+                    CircularProgressIndicator(),
+                  ],
+                ),
+              );
             }
             if (snapshot.hasError) {
-              return Center(
-                child: Text('English Booster লোড হয়নি: ${snapshot.error}'),
+              return const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('English List', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    SizedBox(height: 8),
+                    Text('English Booster লোড করা যায়নি'),
+                  ],
+                ),
               );
             }
 
@@ -120,17 +136,6 @@ class _EnglishListScreenState extends State<EnglishListScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _EnglishHeader(
-                            title: _section == _EnglishSection.englishList
-                                ? 'English List'
-                                : 'Phrase & Idioms',
-                            exerciseCount: sectionEntries.length,
-                            topicCount: topics.length,
-                            mode: _mode,
-                            correctCount: correctCount,
-                            bookmarkCount: _bookmarkedIds.length,
-                          ),
-                          const SizedBox(height: 12),
                           SegmentedButton<_EnglishSection>(
                             showSelectedIcon: false,
                             segments: const [
@@ -462,156 +467,6 @@ class _EnglishListScreenState extends State<EnglishListScreen> {
       _pendingBookmarkIds.remove(id);
     }
   }
-}
-
-class _EnglishHeader extends StatelessWidget {
-  const _EnglishHeader({
-    required this.title,
-    required this.exerciseCount,
-    required this.topicCount,
-    required this.mode,
-    required this.correctCount,
-    required this.bookmarkCount,
-  });
-
-  final String title;
-  final int exerciseCount;
-  final int topicCount;
-  final _EnglishMode mode;
-  final int correctCount;
-  final int bookmarkCount;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(17),
-          border:
-              Border.all(color: AppConstants.primary.withValues(alpha: .08)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1000343A),
-              blurRadius: 16,
-              offset: Offset(0, 5),
-            ),
-          ],
-        ),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF118F7D),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x26118F7D),
-                        blurRadius: 10,
-                        offset: Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.assignment_turned_in_outlined,
-                    color: Colors.white,
-                    size: 25,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          color: AppConstants.primary,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '$exerciseCountটি অনুশীলন · $topicCountটি টপিক',
-                        style: const TextStyle(
-                          color: AppConstants.mutedText,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: [
-                _HeaderPill(
-                  icon: Icons.format_list_bulleted,
-                  label: '$exerciseCountটি অনুশীলন',
-                ),
-                _HeaderPill(
-                  icon: Icons.bookmark_outline,
-                  label: '$bookmarkCountটি বুকমার্ক',
-                ),
-                if (mode == _EnglishMode.practice)
-                  _HeaderPill(
-                    icon: Icons.check_circle_outline,
-                    label: '$correctCount/$exerciseCount সঠিক',
-                    color: const Color(0xFF24734C),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      );
-}
-
-class _HeaderPill extends StatelessWidget {
-  const _HeaderPill({
-    required this.icon,
-    required this.label,
-    this.color = AppConstants.primary,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          border: Border.all(color: const Color(0xFFE5EBE8)),
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: color),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      );
 }
 
 class _TopicPill extends StatelessWidget {

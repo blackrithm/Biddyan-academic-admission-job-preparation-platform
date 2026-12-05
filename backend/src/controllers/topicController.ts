@@ -95,19 +95,50 @@ export class TopicController {
   static async updateTopic(req: Request, res: Response) {
     const { id } = req.params;
     const { name, parent_id } = req.body;
+    const questionType = req.body.question_type;
+    const applyToMcqDescendants = req.body.apply_to_mcq_descendants ?? false;
+
+    if (questionType !== undefined && !['mcq', 'written', 'video'].includes(questionType)) {
+      return res.status(400).json({ error: 'question_type must be mcq, written or video' });
+    }
+    if (typeof applyToMcqDescendants !== 'boolean') {
+      return res.status(400).json({ error: 'apply_to_mcq_descendants must be a boolean' });
+    }
 
     try {
       const query = `
-        UPDATE topics
-        SET name = $1, parent_id = $2
-        WHERE id = $3
-        RETURNING *;
+        WITH RECURSIVE topic_tree AS (
+          SELECT id FROM topics WHERE id = $3
+          UNION ALL
+          SELECT child.id
+          FROM topics child
+          INNER JOIN topic_tree parent ON child.parent_id = parent.id
+          WHERE $4::boolean
+        )
+        UPDATE topics AS topic
+        SET name = CASE WHEN topic.id = $3 THEN $1 ELSE topic.name END,
+            parent_id = CASE WHEN topic.id = $3 THEN $2 ELSE topic.parent_id END,
+            question_type = CASE
+              WHEN topic.id = $3 OR (topic.question_type = 'mcq' AND $4::boolean)
+                THEN COALESCE($5::varchar, topic.question_type)
+              ELSE topic.question_type
+            END
+        FROM topic_tree
+        WHERE topic.id = topic_tree.id
+        RETURNING topic.*;
       `;
-      const result = await pool.query(query, [name, parent_id || null, id]);
-      if (result.rows.length === 0) {
+      const result = await pool.query(query, [
+        name,
+        parent_id || null,
+        id,
+        applyToMcqDescendants,
+        questionType ?? null,
+      ]);
+      const updatedTopic = result.rows.find(topic => topic.id === id);
+      if (!updatedTopic) {
         return res.status(404).json({ error: 'Topic not found' });
       }
-      return res.status(200).json(result.rows[0]);
+      return res.status(200).json(updatedTopic);
     } catch (error: any) {
       console.error('Error in updateTopic:', error);
       return res.status(500).json({ error: error.message });
@@ -221,21 +252,31 @@ export class TopicController {
     }
   }
 
+  static async copyTopic(req: Request, res: Response) {
+    req.body = { ...req.body, copyTopic: true };
+    return TopicController.copyTopicChildren(req, res);
+  }
+
   static async copyTopicChildren(req: Request, res: Response) {
     const sourceParentId = req.params.id;
-    const { targetParentId = null, childIds, copyQuestions = false } = req.body;
+    const {
+      targetParentId = null,
+      childIds,
+      copyTopic = false,
+    } = req.body;
+    const copyContent = req.body.copyContent ?? req.body.copyQuestions ?? false;
     if (
-      !Array.isArray(childIds) ||
-      childIds.length === 0 ||
-      childIds.some((id: unknown) => typeof id !== 'string') ||
-      new Set(childIds).size !== childIds.length ||
+      typeof copyTopic !== 'boolean' ||
+      (!copyTopic && (
+        !Array.isArray(childIds) ||
+        childIds.length === 0 ||
+        childIds.some((id: unknown) => typeof id !== 'string') ||
+        new Set(childIds).size !== childIds.length
+      )) ||
       (targetParentId !== null && typeof targetParentId !== 'string') ||
-      typeof copyQuestions !== 'boolean'
+      typeof copyContent !== 'boolean'
     ) {
-      return res.status(400).json({ error: 'Valid childIds, targetParentId, and copyQuestions are required' });
-    }
-    if (targetParentId === sourceParentId) {
-      return res.status(400).json({ error: 'Choose a different destination topic' });
+      return res.status(400).json({ error: 'Valid copy options are required' });
     }
 
     const client = await pool.connect();
@@ -258,20 +299,36 @@ export class TopicController {
           await client.query('ROLLBACK');
           return res.status(404).json({ error: 'Target topic not found' });
         }
+        const cycleResult = await client.query(`
+          WITH RECURSIVE source_tree AS (
+            SELECT id FROM topics WHERE id = $1
+            UNION ALL
+            SELECT child.id
+            FROM topics child
+            INNER JOIN source_tree parent ON child.parent_id = parent.id
+          )
+          SELECT EXISTS (SELECT 1 FROM source_tree WHERE id = $2) AS target_inside_source;
+        `, [sourceParentId, targetParentId]);
+        if (cycleResult.rows[0].target_inside_source) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'Choose a destination outside the copied topic tree' });
+        }
       }
 
-      const sourceChildrenResult = await client.query(
-        'SELECT id FROM topics WHERE parent_id = $1 ORDER BY sort_order, name;',
-        [sourceParentId],
-      );
-      const sourceChildIds = sourceChildrenResult.rows.map(row => row.id);
-      if (childIds.some((childId: string) => !sourceChildIds.includes(childId))) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'Only direct subtopics of the source can be copied' });
+      if (!copyTopic) {
+        const sourceChildrenResult = await client.query(
+          'SELECT id FROM topics WHERE parent_id = $1 ORDER BY sort_order, name;',
+          [sourceParentId],
+        );
+        const sourceChildIds = sourceChildrenResult.rows.map(row => row.id);
+        if (childIds.some((childId: string) => !sourceChildIds.includes(childId))) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'Only direct subtopics of the source can be copied' });
+        }
       }
 
       const allTopicsResult = await client.query(
-        'SELECT id, name, parent_id, sort_order FROM topics ORDER BY sort_order, name;',
+        'SELECT id, name, parent_id, sort_order, question_type FROM topics ORDER BY sort_order, name;',
       );
       const childrenByParent = new Map<string, any[]>();
       const nextOrderByParent = new Map<string, number>();
@@ -285,6 +342,9 @@ export class TopicController {
 
       let copiedTopics = 0;
       let copiedQuestions = 0;
+      let copiedWrittenQuestions = 0;
+      let copiedVideos = 0;
+      let copiedDocuments = 0;
       const cloneSubtree = async (sourceId: string, newParentId: string | null): Promise<void> => {
         const sourceTopic = allTopicsResult.rows.find(topic => topic.id === sourceId);
         if (!sourceTopic) throw new Error('A selected subtopic no longer exists');
@@ -298,7 +358,7 @@ export class TopicController {
         const clonedId = inserted.rows[0].id as string;
         copiedTopics++;
 
-        if (copyQuestions) {
+        if (copyContent) {
           const copied = await client.query(`
             INSERT INTO questions (
               topic_id, question_text, option_a, option_b, option_c, option_d,
@@ -311,6 +371,86 @@ export class TopicController {
             FROM questions WHERE topic_id = $2;
           `, [clonedId, sourceId]);
           copiedQuestions += copied.rowCount ?? 0;
+
+          const sourceSets = await client.query(`
+            SELECT id, format, title, stimulus, exam_type, question_set,
+                   previous_years, difficulty_level, source
+            FROM written_question_sets
+            WHERE topic_id = $1
+            ORDER BY created_at, id;
+          `, [sourceId]);
+          const copiedSetIds = new Map<string, string>();
+          for (const set of sourceSets.rows) {
+            const copiedSet = await client.query(`
+              INSERT INTO written_question_sets (
+                topic_id, format, title, stimulus, exam_type, question_set,
+                previous_years, difficulty_level, source
+              )
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+              RETURNING id;
+            `, [
+              clonedId,
+              set.format,
+              set.title,
+              set.stimulus,
+              set.exam_type,
+              set.question_set,
+              set.previous_years,
+              set.difficulty_level,
+              set.source,
+            ]);
+            copiedSetIds.set(set.id, copiedSet.rows[0].id);
+          }
+
+          const sourceWrittenQuestions = await client.query(`
+            SELECT set_id, item_order, question_text, model_answer, marks,
+                   previous_years, difficulty_level, exam_type, question_set, source
+            FROM written_questions
+            WHERE topic_id = $1
+            ORDER BY item_order, id;
+          `, [sourceId]);
+          for (const question of sourceWrittenQuestions.rows) {
+            await client.query(`
+              INSERT INTO written_questions (
+                topic_id, set_id, item_order, question_text, model_answer, marks,
+                previous_years, difficulty_level, exam_type, question_set, source
+              )
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+            `, [
+              clonedId,
+              question.set_id ? copiedSetIds.get(question.set_id) ?? null : null,
+              question.item_order,
+              question.question_text,
+              question.model_answer,
+              question.marks,
+              question.previous_years,
+              question.difficulty_level,
+              question.exam_type,
+              question.question_set,
+              question.source,
+            ]);
+            copiedWrittenQuestions++;
+          }
+
+          const copiedVideoRows = await client.query(`
+            INSERT INTO topic_videos (topic_id, title, video_url)
+            SELECT $1, title, video_url
+            FROM topic_videos
+            WHERE topic_id = $2;
+          `, [clonedId, sourceId]);
+          copiedVideos += copiedVideoRows.rowCount ?? 0;
+
+          const copiedBookRows = await client.query(`
+            INSERT INTO book_documents (
+              title, subtitle, book_type, topic_id, brand_header,
+              logo_data_url, content, is_published
+            )
+            SELECT title, subtitle, book_type, $1, brand_header,
+                   logo_data_url, content, is_published
+            FROM book_documents
+            WHERE topic_id = $2;
+          `, [clonedId, sourceId]);
+          copiedDocuments += copiedBookRows.rowCount ?? 0;
         }
 
         for (const child of childrenByParent.get(sourceId) ?? []) {
@@ -318,11 +458,17 @@ export class TopicController {
         }
       };
 
-      for (const childId of childIds) {
-        await cloneSubtree(childId, targetParentId);
+      for (const rootId of copyTopic ? [sourceParentId] : childIds) {
+        await cloneSubtree(rootId, targetParentId);
       }
       await client.query('COMMIT');
-      return res.status(201).json({ copiedTopics, copiedQuestions });
+      return res.status(201).json({
+        copiedTopics,
+        copiedQuestions,
+        copiedWrittenQuestions,
+        copiedVideos,
+        copiedDocuments,
+      });
     } catch (error: any) {
       await client.query('ROLLBACK');
       console.error('Error copying subtopics:', error);

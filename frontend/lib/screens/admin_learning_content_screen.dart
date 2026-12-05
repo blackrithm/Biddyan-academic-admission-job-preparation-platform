@@ -724,24 +724,24 @@ class _AdminLearningContentScreenState
                     border: OutlineInputBorder(),
                   ),
                 ),
-                if (_kind == 'vocabulary') ...[
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _synonymsController,
-                    decoration: const InputDecoration(
-                      labelText: 'Synonyms (ঐচ্ছিক)',
-                      border: OutlineInputBorder(),
-                    ),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const ValueKey('learning-content-synonyms'),
+                  controller: _synonymsController,
+                  decoration: const InputDecoration(
+                    labelText: 'Synonyms (ঐচ্ছিক)',
+                    border: OutlineInputBorder(),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _antonymsController,
-                    decoration: const InputDecoration(
-                      labelText: 'Antonyms (ঐচ্ছিক)',
-                      border: OutlineInputBorder(),
-                    ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const ValueKey('learning-content-antonyms'),
+                  controller: _antonymsController,
+                  decoration: const InputDecoration(
+                    labelText: 'Antonyms (ঐচ্ছিক)',
+                    border: OutlineInputBorder(),
                   ),
-                ],
+                ),
                 if (_kind == 'english_booster') ...[
                   const SizedBox(height: 10),
                   TextField(

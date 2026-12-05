@@ -5,11 +5,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/constants.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
 import '../services/services.dart';
+
+String _safeRouterPath(BuildContext context) {
+  try {
+    return GoRouterState.of(context).uri.path;
+  } catch (_) {
+    final routeName = ModalRoute.of(context)?.settings.name;
+    if (routeName == null) return '/';
+    return routeName.startsWith('/') ? routeName : '/$routeName';
+  }
+}
 
 class BrandDrawer extends StatelessWidget {
   const BrandDrawer({super.key});
@@ -49,6 +60,25 @@ class BrandDrawer extends StatelessWidget {
               _drawerItem(context, Icons.help_outline, 'FAQs', null),
               _drawerItem(context, Icons.info_outline, 'About Us', null),
               const Divider(),
+              _drawerLink(
+                context,
+                FontAwesomeIcons.facebook,
+                'Facebook',
+                Uri.parse('https://www.facebook.com/profile.php?id=61595478541523'),
+              ),
+              _drawerLink(
+                context,
+                FontAwesomeIcons.youtube,
+                'YouTube',
+                Uri.parse('https://www.youtube.com/@Bidwaan'),
+              ),
+              _drawerLink(
+                context,
+                FontAwesomeIcons.whatsapp,
+                'WhatsApp',
+                Uri.parse('https://wa.me/8801999550161'),
+              ),
+              const Divider(),
               _drawerItem(context, Icons.home_outlined, 'হোম', '/'),
               _drawerItem(context, Icons.menu_book_outlined,
                   'বই ও শিক্ষাসামগ্রী', '/books'),
@@ -59,6 +89,22 @@ class BrandDrawer extends StatelessWidget {
             ],
           ),
         ),
+      );
+
+  static Widget _drawerLink(
+    BuildContext context,
+    IconData icon,
+    String label,
+    Uri url,
+  ) =>
+      ListTile(
+        leading: Icon(icon, color: AppConstants.primary),
+        title: Text(label),
+        trailing: const Icon(Icons.open_in_new),
+        onTap: () async {
+          Navigator.pop(context);
+          await launchUrl(url, mode: LaunchMode.externalApplication);
+        },
       );
 
   static Widget _drawerItem(
@@ -97,14 +143,18 @@ class BrandHeader extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final path = GoRouterState.of(context).uri.path;
+    final path = _safeRouterPath(context);
     final desktopSidebar = DesktopSidebarScope.maybeOf(context);
+    final narrowHeader = MediaQuery.sizeOf(context).width < 420;
 
     return AppBar(
       titleSpacing: 0,
       centerTitle: false,
       automaticallyImplyLeading: desktopSidebar == null,
-      title: Image.asset('assets/biddyan_logo.png', height: 44),
+      title: Image.asset(
+        'assets/biddyan_logo.png',
+        height: narrowHeader ? 36 : 44,
+      ),
       leading: desktopSidebar != null
           ? path == '/'
               ? null
@@ -117,6 +167,8 @@ class BrandHeader extends StatelessWidget implements PreferredSizeWidget {
       actions: [
         if (desktopSidebar == null && path != '/')
           Builder(builder: _menuButton),
+        if (showNotifications && desktopSidebar == null && !narrowHeader)
+          const SupportHeaderAction(),
         if (showNotifications && desktopSidebar == null)
           IconButton(
             tooltip: 'নোটিশ',
@@ -171,6 +223,35 @@ class BrandHeader extends StatelessWidget implements PreferredSizeWidget {
   void _showFallbackMenu(BuildContext context) {
     Scaffold.maybeOf(context)?.openDrawer();
   }
+}
+
+class SupportHeaderAction extends StatelessWidget {
+  const SupportHeaderAction({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: FilledButton.icon(
+          onPressed: () async {
+            await launchUrl(
+              Uri.parse('https://arwf.org/4/d83def81c471f2f591a473dbc3400cc6'),
+              mode: LaunchMode.externalApplication,
+            );
+          },
+          icon: const Icon(Icons.paid_outlined, size: 16),
+          label: const Text('Bonus'),
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
+            minimumSize: const Size(0, 34),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+            textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            shape: const StadiumBorder(),
+          ),
+        ),
+      );
 }
 
 class AppBackButton extends StatelessWidget {
@@ -319,6 +400,20 @@ class _DesktopAccountActionState extends ConsumerState<DesktopAccountAction> {
 
   @override
   Widget build(BuildContext context) {
+    try {
+      ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      return IconButton(
+        tooltip: 'সাইন ইন / অ্যাকাউন্ট খুলুন',
+        onPressed: () => context.push('/account'),
+        icon: const CircleAvatar(
+          radius: 19,
+          backgroundColor: Color(0xFFDCEDEC),
+          child: Icon(Icons.person_outline, color: AppConstants.primary),
+        ),
+      );
+    }
+
     ref.listen(authNotifierProvider, (previous, next) {
       final userId = next.user?.userId;
       if (userId == _requestedUserId) return;
@@ -543,7 +638,7 @@ class BrandBottomNavigation extends ConsumerWidget {
 
         if (isDesktop) {
           final isAdminRoute =
-            GoRouterState.of(context).uri.path.startsWith('/admin');
+            _safeRouterPath(context).startsWith('/admin');
           return SafeArea(
             top: false,
             child: Container(

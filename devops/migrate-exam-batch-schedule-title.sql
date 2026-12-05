@@ -1,0 +1,2 @@
+ALTER TABLE exam_batch_exams
+    ADD COLUMN IF NOT EXISTS title VARCHAR(255);

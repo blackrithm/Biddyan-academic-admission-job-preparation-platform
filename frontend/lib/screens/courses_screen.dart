@@ -11,7 +11,9 @@ import '../widgets/brand_navigation.dart';
 import '../widgets/video_embed.dart';
 
 class CourseCatalogScreen extends ConsumerStatefulWidget {
-  const CourseCatalogScreen({super.key});
+  const CourseCatalogScreen({super.key, this.initialMine = false});
+
+  final bool initialMine;
 
   @override
   ConsumerState<CourseCatalogScreen> createState() =>
@@ -28,6 +30,7 @@ class _CourseCatalogScreenState extends ConsumerState<CourseCatalogScreen> {
   @override
   void initState() {
     super.initState();
+    _mine = widget.initialMine;
     _load();
     _categories = TopicService(apiClient).getCourseCategories();
   }

@@ -42,11 +42,28 @@ class _TranslationScreenState extends State<TranslationScreen> {
           future: _items,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Translation', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    SizedBox(height: 12),
+                    CircularProgressIndicator(),
+                  ],
+                ),
+              );
             }
             if (snapshot.hasError) {
-              return Center(
-                  child: Text('Translation content লোড হয়নি: ${snapshot.error}'));
+              return const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Translation', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    SizedBox(height: 8),
+                    Text('Translation content লোড করা যায়নি'),
+                  ],
+                ),
+              );
             }
             final exercises = (snapshot.data ?? const <LearningContent>[])
                 .map(_TranslationExercise.fromContent)

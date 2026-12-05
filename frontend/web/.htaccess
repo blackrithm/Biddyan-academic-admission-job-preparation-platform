@@ -5,3 +5,9 @@
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^ index.html [L]
 </IfModule>
+
+<IfModule mod_headers.c>
+  <Files "exam-ad.html">
+    Header always set Content-Security-Policy "sandbox allow-scripts allow-same-origin allow-popups allow-top-navigation-by-user-activation"
+  </Files>
+</IfModule>

@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:ui_web' as ui_web;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -7,10 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:web/web.dart' as web;
 
 import '../core/constants.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
+import '../services/course_service.dart';
 import '../services/services.dart';
 import '../widgets/brand_navigation.dart';
 import 'home_screen.dart' show DashboardSectionTitle;
@@ -30,9 +34,7 @@ const _preparationCategories = <(String, IconData)>[
   ('Class 1-8', FontAwesomeIcons.child),
 ];
 
-final _preparationTopicNames = _preparationCategories
-    .map((category) => category.$1)
-    .toList(growable: false);
+const _preparationTopicNames = preparationCategoryNames;
 
 void _openPreparationCategory(BuildContext context, String title) {
   final category = switch (title) {
@@ -220,6 +222,42 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
     await context.push('/subject-catalog?create=1');
   }
 
+  Future<void> _openExamBatchEnrollments() async {
+    if (ref.read(authNotifierProvider).user == null) {
+      await context.push('/exam-batches');
+      return;
+    }
+    try {
+      final batches = await ExamService(apiClient).myBatches();
+      if (!mounted) return;
+      await context.push(
+        batches.isEmpty ? '/exam-batches' : '/exam-batches/mine',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('আপনার ব্যাচ লোড করা যায়নি: $error')),
+      );
+    }
+  }
+
+  Future<void> _openCourseEnrollments() async {
+    if (ref.read(authNotifierProvider).user == null) {
+      await context.push('/courses');
+      return;
+    }
+    try {
+      final courses = await CourseService(apiClient).mine();
+      if (!mounted) return;
+      await context.push(courses.isEmpty ? '/courses' : '/courses/mine');
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('আপনার কোর্স লোড করা যায়নি: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ScrollConfiguration(
@@ -241,6 +279,10 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
       children: [
         const KnowledgeBooster(),
         const SizedBox(height: 20),
+        if (kIsWeb) ...[
+          const Center(child: _HomeBannerAd()),
+          const SizedBox(height: 12),
+        ],
         _SectionTitle(title: 'পরীক্ষা সেকশন', color: AppConstants.primary),
         const SizedBox(height: 8),
         Card(
@@ -279,7 +321,7 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
               ],
             ),
             subtitle: const Text(
-                'নিজের মতো এক্সাম দিন, বন্ধুদের শেয়ার করে লিডারবোর্ডে র‍্যাঙ্ক দেখুন!'),
+                'এক্সাম বানাও বন্ধুদের শেয়ার করে র‍্যাঙ্ক দেখ'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _openExamCreator,
           ),
@@ -287,48 +329,96 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
         const SizedBox(height: 8),
         Card(
           color: const Color(0xFFE8F3F1),
-          child: ListTile(
-            leading: const CircleAvatar(
-              backgroundColor: AppConstants.primary,
-              child: Icon(Icons.groups_outlined, color: Colors.white),
-            ),
-            title: const Row(
-              children: [
-                Expanded(
-                  child: Text('এক্সাম ব্যাচে যোগ দিন',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
+          child: Column(
+            children: [
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppConstants.primary,
+                  child: Icon(Icons.groups_outlined, color: Colors.white),
                 ),
-                SizedBox(width: 8),
-                _FreeBadge(),
-              ],
-            ),
-            subtitle: const Text('ব্যাচভিত্তিক রুটিনে বিভিন্ন  পরীক্ষা দিন'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/exam-batches'),
+                title: const Row(
+                  children: [
+                    Expanded(
+                      child: Text('এক্সাম ব্যাচে যোগ দিন',
+                          style: TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                    SizedBox(width: 8),
+                    _FreeBadge(),
+                  ],
+                ),
+                subtitle: const Text(''),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/exam-batches'),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _HomeShortcutButton(
+                        label: 'Your Enrolled Batch',
+                        onPressed: _openExamBatchEnrollments,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _HomeShortcutButton(
+                        label: 'Add New Batch',
+                        onPressed: () => context.push('/exam-batches'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 8),
         Card(
           color: const Color(0xFFE8F3F1),
-          child: ListTile(
-            leading: const CircleAvatar(
-              backgroundColor: AppConstants.primary,
-              child: Icon(Icons.play_circle_outline, color: Colors.white),
-            ),
-            title: const Row(
-              children: [
-                Expanded(
-                  child: Text('ভিডিও কোর্স',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
+          child: Column(
+            children: [
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppConstants.primary,
+                  child: Icon(Icons.play_circle_outline, color: Colors.white),
                 ),
-                SizedBox(width: 8),
-                _FreeBadge(),
-              ],
-            ),
-            subtitle:
-                const Text('ভিডিও লেসন, নোট ও মডিউলসহ সাজানো কোর্স দেখুন'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/courses'),
+                title: const Row(
+                  children: [
+                    Expanded(
+                      child: Text('ভিডিও কোর্স',
+                          style: TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                    SizedBox(width: 8),
+                    _FreeBadge(),
+                  ],
+                ),
+                subtitle:
+                    const Text(''),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/courses'),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _HomeShortcutButton(
+                        label: 'Your Enrolled Course',
+                        onPressed: _openCourseEnrollments,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _HomeShortcutButton(
+                        label: 'Add New Course',
+                        onPressed: () => context.push('/courses'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
         _SectionTitle(
@@ -338,6 +428,10 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
           items: _preparationCategories,
           onTap: (title) => _openPreparationCategory(context, title),
         ),
+        if (kIsWeb) ...[
+          const SizedBox(height: 12),
+          const Center(child: _HomeBannerAd()),
+        ],
       ],
     );
   }
@@ -357,12 +451,20 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
           items: _preparationCategories,
           onTap: (title) => _openPreparationCategory(context, title),
         ),
+        if (kIsWeb) ...[
+          const SizedBox(height: 12),
+          const Center(child: _HomeBannerAd()),
+        ],
       ],
     );
 
     final examContent = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (kIsWeb) ...[
+          const Center(child: _HomeBannerAd()),
+          const SizedBox(height: 12),
+        ],
         _SectionTitle(title: 'পরীক্ষা সেকশন', color: AppConstants.primary),
         const SizedBox(height: 10),
         _DesktopActionCard(
@@ -388,6 +490,16 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
           subtitle: 'ব্যাচভিত্তিক রুটিনে বিভিন্ন ধরনের পরীক্ষা দিন',
           isFree: true,
           onTap: () => context.push('/exam-batches'),
+          shortcuts: [
+            _HomeShortcutButton(
+              label: 'Your Enrolled Batch',
+              onPressed: _openExamBatchEnrollments,
+            ),
+            _HomeShortcutButton(
+              label: 'Add New Batch',
+              onPressed: () => context.push('/exam-batches'),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         _DesktopActionCard(
@@ -397,6 +509,16 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
           isFree: true,
           accent: AppConstants.accent,
           onTap: () => context.push('/courses'),
+          shortcuts: [
+            _HomeShortcutButton(
+              label: 'Your Enrolled Course',
+              onPressed: _openCourseEnrollments,
+            ),
+            _HomeShortcutButton(
+              label: 'Add New Course',
+              onPressed: () => context.push('/courses'),
+            ),
+          ],
         ),
         const SizedBox(height: 18),
       ],
@@ -505,6 +627,7 @@ class _DesktopActionCard extends StatelessWidget {
     this.isFree = false,
     this.isUnlimited = false,
     this.accent = AppConstants.primary,
+    this.shortcuts = const [],
   });
 
   final IconData icon;
@@ -515,78 +638,129 @@ class _DesktopActionCard extends StatelessWidget {
   final bool isFree;
   final bool isUnlimited;
   final Color accent;
+  final List<Widget> shortcuts;
 
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, color: accent),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+        child: Column(
+          children: [
+            InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(icon, color: accent),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFF24383A),
-                                fontWeight: FontWeight.w700,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF24383A),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
+                              if (isLive) ...[
+                                const SizedBox(width: 8),
+                                const _LiveBadge(),
+                              ],
+                              if (isFree) ...[
+                                const SizedBox(width: 8),
+                                const _FreeBadge(),
+                              ],
+                              if (isUnlimited) ...[
+                                const SizedBox(width: 8),
+                                const _UnlimitedBadge(),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppConstants.mutedText,
+                              fontSize: 12,
+                              height: 1.35,
                             ),
                           ),
-                          if (isLive) ...[
-                            const SizedBox(width: 8),
-                            const _LiveBadge(),
-                          ],
-                          if (isFree) ...[
-                            const SizedBox(width: 8),
-                            const _FreeBadge(),
-                          ],
-                          if (isUnlimited) ...[
-                            const SizedBox(width: 8),
-                            const _UnlimitedBadge(),
-                          ],
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppConstants.mutedText,
-                          fontSize: 12,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(Icons.chevron_right, color: accent),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Icon(Icons.chevron_right, color: accent),
-              ],
+              ),
             ),
-          ),
+            if (shortcuts.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(74, 0, 16, 12),
+                child: Row(
+                  children: [
+                    for (var index = 0; index < shortcuts.length; index++) ...[
+                      if (index > 0) const SizedBox(width: 8),
+                      Expanded(child: shortcuts[index]),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+}
+
+class _HomeShortcutButton extends StatelessWidget {
+  const _HomeShortcutButton({
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppConstants.primary,
+          backgroundColor: const Color(0xFFF5FAF9),
+          side: BorderSide(color: AppConstants.primary.withValues(alpha: 0.16)),
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
         ),
       );
 }
@@ -1669,6 +1843,31 @@ class _ProfilePageState extends ConsumerState<_ProfilePage> {
           topics: _preparationTopicNames,
           onCategorySelected: _toggleCategory,
         ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _ProfileEnrollmentCard(
+                icon: Icons.groups_outlined,
+                title: 'Enrolled Exam Batch',
+                subtitle: 'আপনার ব্যাচগুলো',
+                tint: const Color(0xFFE7F3F1),
+                onTap: _openExamEnrollments,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _ProfileEnrollmentCard(
+                icon: Icons.ondemand_video_outlined,
+                title: 'Enrolled Course',
+                subtitle: 'আপনার ভিডিও কোর্স',
+                tint: const Color(0xFFEAF0FF),
+                onTap: _openCourseEnrollments,
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 14),
         const _StudyProgressCard(),
         const SizedBox(height: 18),
@@ -1820,6 +2019,46 @@ class _ProfilePageState extends ConsumerState<_ProfilePage> {
     );
   }
 
+  Future<void> _openExamEnrollments() async {
+    final user = ref.read(authNotifierProvider).user;
+    if (user == null) {
+      await context.push('/exam-batches');
+      return;
+    }
+    try {
+      final batches = await ExamService(apiClient).myBatches();
+      if (!mounted) return;
+      await context.push(
+        batches.isEmpty ? '/exam-batches' : '/exam-batches/mine',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('আপনার ব্যাচ লোড করা যায়নি: $error')),
+      );
+    }
+  }
+
+  Future<void> _openCourseEnrollments() async {
+    final user = ref.read(authNotifierProvider).user;
+    if (user == null) {
+      await context.push('/courses');
+      return;
+    }
+    try {
+      final courses = await CourseService(apiClient).mine();
+      if (!mounted) return;
+      await context.push(
+        courses.isEmpty ? '/courses' : '/courses/mine',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('আপনার কোর্স লোড করা যায়নি: $error')),
+      );
+    }
+  }
+
   Future<void> _shareExam(Exam exam) async {
     final shareUrl = '${Uri.base.origin}/#/exam/${exam.id}';
     final shareUri = Uri.parse(
@@ -1922,6 +2161,83 @@ class _ProfilePageState extends ConsumerState<_ProfilePage> {
   }
 }
 
+class _ProfileEnrollmentCard extends StatelessWidget {
+  const _ProfileEnrollmentCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.tint,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color tint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: 136,
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE1E9E7)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: tint,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Icon(icon, color: AppConstants.primary, size: 20),
+                    ),
+                    const Spacer(),
+                    const Icon(Icons.arrow_forward,
+                        color: AppConstants.mutedText, size: 17),
+                  ],
+                ),
+                const Spacer(),
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppConstants.primary,
+                    fontSize: 13,
+                    height: 1.15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppConstants.mutedText,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
 class _ProfileIdentityCard extends StatelessWidget {
   const _ProfileIdentityCard({
     required this.name,
@@ -1965,7 +2281,7 @@ class _ProfileIdentityCard extends StatelessWidget {
             );
             return Padding(
               padding: EdgeInsets.all(isWide ? 18 : 14),
-              child: isWide
+                child: isWide
                   ? Row(
                       children: [
                         _ProfileAvatar(imageUrl: imageUrl, onPhoto: onPhoto),
@@ -2060,11 +2376,16 @@ class _IdentityDetails extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              name,
+              maxLines: 1,
+              softWrap: false,
+              style:
+                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
           ),
           const SizedBox(height: 3),
           const Text('Student profile',
@@ -2551,18 +2872,18 @@ class DashboardDrawer extends ConsumerWidget {
                     _SocialButton(
                         icon: FontAwesomeIcons.facebook,
                         color: const Color(0xFF1877F2),
-                        url: Uri.parse('https://www.facebook.com/'),
+                        url: Uri.parse('https://www.facebook.com/profile.php?id=61595478541523'),
                         label: 'Facebook'),
                     _SocialButton(
                         icon: FontAwesomeIcons.youtube,
                         color: const Color(0xFFFF0000),
-                        url: Uri.parse('https://www.youtube.com/'),
+                        url: Uri.parse('https://www.youtube.com/@Bidwaan'),
                         label: 'YouTube'),
                     _SocialButton(
-                      icon: FontAwesomeIcons.instagram,
-                      color: const Color(0xFFE1306C),
-                      url: Uri.parse('https://www.instagram.com/'),
-                      label: 'Instagram'),
+                      icon: FontAwesomeIcons.whatsapp,
+                      color: const Color(0xFF25D366),
+                      url: Uri.parse('https://wa.me/8801999550161'),
+                      label: 'WhatsApp'),
                   ],
                 ),
                 const Padding(
@@ -2686,6 +3007,49 @@ class _DrawerFooterAction extends StatelessWidget {
           textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
         ),
       );
+}
+
+class _HomeBannerAd extends StatefulWidget {
+  const _HomeBannerAd();
+
+  @override
+  State<_HomeBannerAd> createState() => _HomeBannerAdState();
+}
+
+class _HomeBannerAdState extends State<_HomeBannerAd> {
+  static int _nextViewId = 0;
+  late final String _viewType;
+
+  @override
+  void initState() {
+    super.initState();
+    _viewType = 'home-banner-ad-${_nextViewId++}';
+    ui_web.platformViewRegistry.registerViewFactory(_viewType, (viewId) {
+      final iframe = web.HTMLIFrameElement()
+        ..title = 'Advertisement'
+        ..src = Uri.base.resolve('/exam-ad.html?v=2').toString()
+        ..style.border = '0'
+        ..style.width = '320px'
+        ..style.height = '50px'
+        ..style.display = 'block'
+        ..style.overflow = 'hidden'
+        ..setAttribute('scrolling', 'no')
+        ..setAttribute(
+          'sandbox',
+          'allow-scripts allow-same-origin allow-popups allow-top-navigation-by-user-activation',
+        );
+      return iframe;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 320,
+      height: 50,
+      child: ClipRect(child: HtmlElementView(viewType: _viewType)),
+    );
+  }
 }
 
 class _SocialButton extends StatelessWidget {

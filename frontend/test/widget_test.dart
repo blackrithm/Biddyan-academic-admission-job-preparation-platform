@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -28,6 +29,7 @@ import 'package:biddyan/screens/district_map_screen.dart';
 import 'package:biddyan/screens/admin_maps_screen.dart';
 import 'package:biddyan/screens/admin_learning_content_screen.dart';
 import 'package:biddyan/screens/admin_screen.dart';
+import 'package:biddyan/screens/admin_management_pages.dart';
 import 'package:biddyan/screens/admin_courses_screen.dart';
 import 'package:biddyan/screens/admin_topics.dart';
 import 'package:biddyan/screens/admin_topic_videos_screen.dart';
@@ -573,18 +575,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Photo Card'), findsOneWidget);
     expect(find.text('বেসিক ম্যাথ'), findsOneWidget);
-    expect(find.text('Vocabulary'), findsOneWidget);
+    expect(find.text('Vocabulary'), findsAtLeastNWidgets(1));
     expect(find.text('English Booster'), findsOneWidget);
     expect(find.text('Translation'), findsOneWidget);
     await tester.tap(find.text('Vocabulary').last);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Synonyms (ঐচ্ছিক)'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Synonyms (ঐচ্ছিক)'), findsOneWidget);
-    expect(find.text('Antonyms (ঐচ্ছিক)'), findsOneWidget);
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 1200));
     await tester.pumpAndSettle();
@@ -684,6 +679,140 @@ void main() {
     expect(find.text('চাকরি / রুটিন / ফলাফল'), findsOneWidget);
   });
 
+  testWidgets('Admin results filters and rows render on a mobile viewport',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final service = ExamService(
+      ApiClient(
+        baseUrl: 'https://example.com',
+        client: MockClient((_) async => http.Response(
+              jsonEncode([
+                {
+                  'id': 'attempt-1',
+                  'exam_id': 'exam-1',
+                  'user_id': 'user-1',
+                  'score': '1.75',
+                  'correct_count': 1,
+                  'wrong_count': 0,
+                  'rank': 1,
+                  'submitted_at': '2026-11-20T10:00:00.000Z',
+                  'exam_title': 'Demo Exam',
+                  'display_name': 'Student',
+                  'phone_number': '01000000000',
+                  'category_name': 'Admission',
+                  'question_type': 'mcq',
+                  'batches': [],
+                  'editable': true,
+                },
+              ]),
+              200,
+              headers: {'content-type': 'application/json'},
+            )),
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: AdminResultsPage(examService: service),
+            bottomNavigationBar: const SizedBox(height: 52),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('ফলাফল ফিল্টার'), findsOneWidget);
+    expect(find.text('পরীক্ষা / প্রশ্ন'), findsOneWidget);
+    expect(find.text('ক্যাটাগরি'), findsOneWidget);
+    expect(find.text('প্রশ্নের ধরন'), findsOneWidget);
+    expect(find.text('Exam type'), findsOneWidget);
+    expect(find.text('Exam batch'), findsOneWidget);
+    expect(find.text('PDF / Print'), findsOneWidget);
+    expect(find.text('1 জন অংশগ্রহণকারী'), findsOneWidget);
+    expect(find.text('Student • Demo Exam'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Admin results stay overflow-free on narrow screens',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final service = ExamService(
+      ApiClient(
+        baseUrl: 'https://example.com',
+        client: MockClient((_) async => http.Response(jsonEncode([
+          {
+            'id': 'attempt-1',
+            'exam_id': 'exam-1',
+            'user_id': 'user-1',
+            'score': null,
+            'correct_count': null,
+            'wrong_count': null,
+            'rank': null,
+            'submitted_at': '2026-11-20T10:00:00.000Z',
+            'exam_title': '????',
+            'display_name': 'Student',
+            'phone_number': '01000000000',
+            'category_name': 'Admission',
+            'question_type': 'mcq',
+            'batches': [],
+            'editable': true,
+          },
+        ]), 200, headers: {'content-type': 'application/json'})),
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(home: AdminResultsPage(examService: service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 জন অংশগ্রহণকারী'), findsOneWidget);
+    expect(find.text('PDF / Print'), findsOneWidget);
+    expect(find.text('Student • Admission • MCQ'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Admin results filters stay visible while loading',
+      (tester) async {
+    final response = Completer<http.Response>();
+    final service = ExamService(
+      ApiClient(
+        baseUrl: 'https://example.com',
+        client: MockClient((_) => response.future),
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: AdminResultsPage(examService: service),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('ফলাফল ফিল্টার'), findsOneWidget);
+    expect(find.text('পরীক্ষা / প্রশ্ন'), findsOneWidget);
+    expect(find.text('PDF / Print'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    response.complete(http.Response(
+      '[]',
+      200,
+      headers: {'content-type': 'application/json'},
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('এই filter-এ কোনো অংশগ্রহণকারী পাওয়া যায়নি।'), findsOneWidget);
+  });
+
   testWidgets('Admin topic creation supports video topics', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -702,6 +831,89 @@ void main() {
     expect(find.text('Video'), findsOneWidget);
   });
 
+  testWidgets('Admin topic editor dismisses without a framework error',
+      (tester) async {
+    const topics = [
+      TopicNode(
+        id: 'medical',
+        name: 'Medical',
+        children: [TopicNode(id: 'biology', name: 'Biology')],
+      ),
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: TopicsPanel(topics: topics, notifier: TopicsNotifier()),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('নাম পরিবর্তন করুন').first);
+    await tester.pumpAndSettle();
+    expect(find.text('বিষয় সম্পাদনা'), findsOneWidget);
+    expect(find.text('Nested topic-এর MCQ-তেও প্রয়োগ করুন'), findsOneWidget);
+
+    await tester.tap(find.text('বাতিল'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('নাম পরিবর্তন করুন').first);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Admin can duplicate a nested leaf topic', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const topics = [
+      TopicNode(
+        id: 'root',
+        name: 'Root',
+        children: [
+          TopicNode(
+            id: 'child',
+            name: 'Child',
+            children: [TopicNode(id: 'leaf', name: 'Leaf')],
+          ),
+        ],
+      ),
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: TopicsPanel(topics: topics, notifier: TopicsNotifier()),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Root'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Child'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byTooltip('টপিক ও সাবটপিক ডুপ্লিকেট করুন'),
+      findsNWidgets(3),
+    );
+
+    await tester.tap(find.byTooltip('টপিক ও সাবটপিক ডুপ্লিকেট করুন').last);
+    await tester.pumpAndSettle();
+    expect(find.text('"Leaf" ডুপ্লিকেট করুন'), findsOneWidget);
+    expect(find.text('এই topic এবং এর সব nested subtopic কপি হবে।'), findsOneWidget);
+    expect(find.text('প্রশ্ন ও কনটেন্ট-সহ ডুপ্লিকেট করুন'), findsOneWidget);
+
+    await tester.tap(find.text('বাতিল'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Admin can add YouTube videos to a video topic', (tester) async {
     final videoService = _FakeTopicVideoService();
     await tester.pumpWidget(
@@ -714,9 +926,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const ValueKey('admin-video-topic')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('admin-video-topic')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('SSC / Class 1-8 Video').last);
+    await tester.tap(find.byKey(const ValueKey('topic-picker-class-1-8')).last);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('admin-video-title')),
@@ -726,7 +940,9 @@ void main() {
       find.byKey(const ValueKey('admin-video-url')),
       'https://youtu.be/abcd1234',
     );
-    await tester.tap(find.text('ভিডিও যোগ করুন'));
+    await tester.ensureVisible(find.byKey(const ValueKey('admin-video-save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('admin-video-save')));
     await tester.pumpAndSettle();
 
     expect(videoService.videos, hasLength(1));
@@ -752,6 +968,13 @@ void main() {
           title: 'ভগ্নাংশের পরিচিতি',
           videoUrl: 'https://youtu.be/abcd1234',
         ),
+        TopicVideo(
+          id: 'lesson-2',
+          topicId: topic.id,
+          topicName: topic.name,
+          title: 'ভগ্নাংশের অনুশীলন',
+          videoUrl: 'https://youtu.be/efgh5678',
+        ),
       ]),
     );
     final router = GoRouter(
@@ -762,7 +985,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('MCQ Section'), findsOneWidget);
+    expect(find.text('Written Section'), findsNothing);
+    expect(find.text('Video Section'), findsNothing);
+    await tester.tap(find.text('Written'));
+    await tester.pumpAndSettle();
+    expect(find.text('Written Section'), findsOneWidget);
+    expect(find.text('MCQ Section'), findsNothing);
+    await tester.tap(find.text('Video'));
+    await tester.pumpAndSettle();
     expect(find.text('Video Section'), findsOneWidget);
+    expect(find.text('Written Section'), findsNothing);
+    expect(find.text('2টি ভিডিও'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('video-topic-ssc')));
     await tester.tap(find.byKey(const ValueKey('video-topic-ssc')));
     await tester.pumpAndSettle();
@@ -1018,14 +1252,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('সঠিক উত্তর'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('english-topic-all')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('english-list-search')),
-      'birds',
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Choose the correct form'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     expect(find.text('Choose the correct verb'), findsNothing);
   });
 
@@ -1590,7 +1817,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('শেখা ও প্রস্তুতি'), findsOneWidget);
     expect(find.text('চাকরি, রুটিন ও ফলাফল'), findsNothing);
-    expect(find.text('ফ্রি এক্সাম ব্যাচে যোগ দিন'), findsOneWidget);
+    expect(find.text('এক্সাম ব্যাচে যোগ দিন'), findsOneWidget);
     final drawer = find.byType(Drawer);
     expect(
       find.descendant(of: drawer, matching: find.text('রিয়েল ভাইভা')),

@@ -107,10 +107,8 @@ class _ExamBatchesScreenState extends ConsumerState<ExamBatchesScreen> {
     final signedIn = ref.watch(authNotifierProvider).user != null;
     return Scaffold(
       backgroundColor: AppConstants.background,
-      appBar: AppBar(
-        leading: const AppBackButton(),
-        title: const Text('এক্সাম ব্যাচ'),
-      ),
+      appBar: const BrandHeader(),
+      drawer: const BrandDrawer(),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),
@@ -239,6 +237,8 @@ class _ExamBatchesScreenState extends ConsumerState<ExamBatchesScreen> {
                           batch: batch,
                           onTap: () =>
                               context.push('/exam-batches/${batch['id']}'),
+                          onPayNow: () =>
+                              context.push('/exam-batches/${batch['id']}/pay'),
                         ),
                       if (!signedIn)
                         Padding(
@@ -257,6 +257,134 @@ class _ExamBatchesScreenState extends ConsumerState<ExamBatchesScreen> {
           ),
         ),
       ),
+      bottomNavigationBar: BrandBottomNavigation(
+        selectedIndex: 2,
+        onSelected: (index) => BrandBottomNavigation.navigate(context, index),
+      ),
+    );
+  }
+}
+
+class MyExamBatchesScreen extends ConsumerStatefulWidget {
+  const MyExamBatchesScreen({super.key});
+
+  @override
+  ConsumerState<MyExamBatchesScreen> createState() =>
+      _MyExamBatchesScreenState();
+}
+
+class _MyExamBatchesScreenState extends ConsumerState<MyExamBatchesScreen> {
+  late Future<List<Map<String, dynamic>>> _batches;
+  String? _loadedUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    _batches = Future.value(const <Map<String, dynamic>>[]);
+  }
+
+  void _reload() {
+    setState(() => _batches = ExamService(apiClient).myBatches());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(authNotifierProvider).user;
+    if (user == null) {
+      _loadedUserId = null;
+    } else if (_loadedUserId != user.userId) {
+      _loadedUserId = user.userId;
+      _batches = ExamService(apiClient).myBatches();
+    }
+
+    return Scaffold(
+      backgroundColor: AppConstants.background,
+      appBar: const BrandHeader(),
+      drawer: const BrandDrawer(),
+      body: user == null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.groups_outlined,
+                        size: 38, color: AppConstants.primary),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'আপনার ব্যাচ দেখতে সাইন ইন করুন',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: () => context.push(
+                        '/account?redirect=${Uri.encodeComponent('/exam-batches/mine')}',
+                      ),
+                      icon: const Icon(Icons.login),
+                      label: const Text('সাইন ইন'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: FutureBuilder<List<Map<String, dynamic>>>(
+                  future: _batches,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(snapshot.error.toString()),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: _reload,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('আবার চেষ্টা করুন'),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    final batches = snapshot.data ?? const [];
+                    return ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        Text(
+                          'Your Enrolled Batch',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 12),
+                        if (batches.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 36),
+                            child: Text(
+                              'আপনি এখনো কোনো ব্যাচে যুক্ত হননি।',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        for (final batch in batches)
+                          _PublicBatchCard(
+                            batch: batch,
+                            onTap: () =>
+                                context.push('/exam-batches/${batch['id']}'),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
       bottomNavigationBar: BrandBottomNavigation(
         selectedIndex: 2,
         onSelected: (index) => BrandBottomNavigation.navigate(context, index),
@@ -345,10 +473,8 @@ class _ExamBatchDetailScreenState extends ConsumerState<ExamBatchDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppConstants.background,
-      appBar: AppBar(
-        leading: const AppBackButton(),
-        title: const Text('ব্যাচের পরীক্ষা'),
-      ),
+      appBar: const BrandHeader(),
+      drawer: const BrandDrawer(),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _details,
         builder: (context, snapshot) {
@@ -371,89 +497,96 @@ class _ExamBatchDetailScreenState extends ConsumerState<ExamBatchDetailScreen> {
           final exams = (batch['exams'] as List<dynamic>? ?? const [])
               .map((item) => Map<String, dynamic>.from(item as Map))
               .toList();
+          final displayedExamCount =
+              int.tryParse(batch['exam_count']?.toString() ?? '') ??
+                  exams.length;
+          final originalPrice =
+              double.tryParse(batch['original_price']?.toString() ?? '');
+          final fullDescription =
+              (batch['description'] as String? ?? '').trim();
           return Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
+              constraints: const BoxConstraints(maxWidth: 1120),
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
                 children: [
-                  if ((batch['image_url'] as String? ?? '').isNotEmpty) ...[
-                    _BatchImage(
-                      imageUrl: batch['image_url'] as String?,
-                      width: double.infinity,
-                      height: 180,
-                    ),
-                    const SizedBox(height: 16),
+                  _ExamBatchHero(
+                    batch: batch,
+                    examCount: displayedExamCount,
+                    enrolled: enrolled,
+                    price: price,
+                    originalPrice: originalPrice,
+                    paymentStatus: paymentStatus,
+                    isLoading: _enrolling,
+                    onPay: _payNow,
+                    onEnroll: _enroll,
+                  ),
+                  if (fullDescription.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    _BatchFullDescription(description: fullDescription),
                   ],
-                  Text(batch['name'] as String? ?? '',
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Text(
-                      '${batch['exam_type'] ?? ''}  •  ${batch['enrolled_count'] ?? 0} জন শিক্ষার্থী'),
-                  const SizedBox(height: 8),
-                  Text(price > 0
-                      ? 'কোর্স মূল্য: ${_formatPrice(price)}'
-                      : 'ফ্রি ব্যাচ'),
-                  if ((batch['description'] as String? ?? '').isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(batch['description'] as String),
-                  ],
-                  const SizedBox(height: 16),
-                  if (!enrolled && price > 0 && paymentStatus == 'pending')
-                    const ListTile(
-                      leading:
-                          Icon(Icons.hourglass_top, color: AppConstants.golden),
-                      title: Text('পেমেন্ট যাচাই চলছে'),
-                      subtitle: Text(
-                          'Admin যাচাই করে approve করলে batch-এ যুক্ত হবেন।'),
-                    )
-                  else if (!enrolled && price > 0)
-                    FilledButton.icon(
-                      onPressed: _enrolling ? null : _payNow,
-                      icon: const Icon(Icons.lock_open),
-                      label: Text(paymentStatus == 'failed'
-                          ? 'আবার Pay করুন • ${_formatPrice(price)}'
-                          : 'Pay Now • ${_formatPrice(price)}'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppConstants.accent,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 14),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                  const SizedBox(height: 28),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'ব্যাচের পরীক্ষাসমূহ',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'সময়সূচি ও পরীক্ষার বিবরণ',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ],
+                        ),
                       ),
-                    )
-                  else if (!enrolled)
-                    FilledButton.icon(
-                      onPressed: _enrolling ? null : _enroll,
-                      icon: _enrolling
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.add),
-                      label: const Text('বিনামূল্যে ব্যাচে যোগ দিন'),
-                    )
-                  else
-                    const Chip(
-                        avatar: Icon(Icons.verified, size: 18),
-                        label: Text('আপনি এই ব্যাচে enrolled')),
-                  const SizedBox(height: 20),
-                  Text('ব্যাচের পরীক্ষাসমূহ',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
+                      _ExamInfoChip(
+                        icon: Icons.quiz_outlined,
+                        label: '${exams.length}টি পরীক্ষা',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
                   if (exams.isEmpty)
-                    const Text('এই ব্যাচে এখনো কোনো পরীক্ষা যোগ করা হয়নি।'),
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: AppConstants.surface,
+                        border: Border.all(color: const Color(0xFFE2E9E8)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.event_busy_outlined,
+                              color: AppConstants.mutedText),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'এই ব্যাচে এখনো কোনো পরীক্ষা যোগ করা হয়নি।',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   for (final exam in exams)
                     _BatchExamTile(
                       exam: exam,
                       enrolled: enrolled,
                       isDemo: demoExamIds.contains(exam['id']?.toString()),
+                      batchId: batch['id'].toString(),
+                      hasWritten: batch['batch_question_type'] == 'written' ||
+                          batch['batch_question_type'] == 'both' ||
+                          ((batch['question_types'] as List<dynamic>? ??
+                                  const [])
+                              .contains('written')),
                     ),
                 ],
               ),
@@ -469,40 +602,585 @@ class _ExamBatchDetailScreenState extends ConsumerState<ExamBatchDetailScreen> {
   }
 }
 
+class _ExamBatchHero extends StatelessWidget {
+  const _ExamBatchHero({
+    required this.batch,
+    required this.examCount,
+    required this.enrolled,
+    required this.price,
+    required this.originalPrice,
+    required this.paymentStatus,
+    required this.isLoading,
+    required this.onPay,
+    required this.onEnroll,
+  });
+
+  final Map<String, dynamic> batch;
+  final int examCount;
+  final bool enrolled;
+  final double price;
+  final double? originalPrice;
+  final String? paymentStatus;
+  final bool isLoading;
+  final VoidCallback onPay;
+  final VoidCallback onEnroll;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 760;
+          final imageUrl = batch['image_url'] as String?;
+          final image = SizedBox(
+            width: double.infinity,
+            height: isWide ? 260 : 205,
+            child: _BatchImage(
+              imageUrl: imageUrl,
+              width: constraints.maxWidth,
+              height: isWide ? 260 : 205,
+            ),
+          );
+          final details = Padding(
+            padding: EdgeInsets.all(isWide ? 28 : 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(
+                  children: [
+                    const _ExamInfoChip(
+                      icon: Icons.auto_awesome_outlined,
+                      label: 'EXAM BATCH',
+                    ),
+                    const Spacer(),
+                    if (enrolled)
+                      const _BatchStatePill(
+                        label: 'Enrolled',
+                        icon: Icons.verified_outlined,
+                        color: Color(0xFF167A53),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  batch['name'] as String? ?? '',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontSize: isWide ? 30 : 24,
+                        height: 1.18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _ExamInfoChip(
+                      icon: Icons.category_outlined,
+                      label: batch['exam_type']?.toString().isNotEmpty == true
+                          ? batch['exam_type'].toString()
+                          : 'সাধারণ',
+                    ),
+                    _ExamInfoChip(
+                      icon: Icons.people_outline,
+                      label: '${batch['enrolled_count'] ?? 0} জন শিক্ষার্থী',
+                    ),
+                    _ExamInfoChip(
+                      icon: Icons.quiz_outlined,
+                      label: '$examCountটি পরীক্ষা',
+                    ),
+                  ],
+                ),
+                if ((batch['short_description'] as String? ?? '')
+                    .trim()
+                    .isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    batch['short_description'] as String,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                ],
+                const SizedBox(height: 22),
+                const Divider(height: 1),
+                const SizedBox(height: 18),
+                if (!enrolled && price > 0 && paymentStatus == 'pending')
+                  const _PaymentReviewNotice()
+                else if (enrolled)
+                  const _BatchStatePill(
+                    label: 'আপনি এই ব্যাচে যুক্ত আছেন',
+                    icon: Icons.check_circle_outline,
+                    color: Color(0xFF167A53),
+                  )
+                else
+                  Wrap(
+                    spacing: 18,
+                    runSpacing: 14,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            price > 0 ? 'ব্যাচ ফি' : 'প্রবেশমূল্য',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          _BatchPrice(
+                            price: price,
+                            originalPrice: originalPrice,
+                            compact: !isWide,
+                          ),
+                        ],
+                      ),
+                      FilledButton.icon(
+                        onPressed: isLoading
+                            ? null
+                            : price > 0
+                                ? onPay
+                                : onEnroll,
+                        icon: isLoading
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Icon(price > 0
+                                ? Icons.lock_open_outlined
+                                : Icons.add),
+                        label: Text(
+                          price > 0
+                              ? paymentStatus == 'failed'
+                                  ? 'আবার পেমেন্ট করুন'
+                                  : 'ব্যাচে যোগ দিন'
+                              : 'বিনামূল্যে যোগ দিন',
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: price > 0
+                              ? AppConstants.accent
+                              : AppConstants.primary,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 46),
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          );
+
+          final content = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [image, details],
+          );
+
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppConstants.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E9E8)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0A00343A),
+                  blurRadius: 18,
+                  offset: Offset(0, 6),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: content,
+            ),
+          );
+        },
+      );
+}
+
+class _BatchFullDescription extends StatelessWidget {
+  const _BatchFullDescription({required this.description});
+
+  final String description;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'বিস্তারিত',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              description,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+          ],
+        ),
+      );
+}
+
+class _BatchPrice extends StatelessWidget {
+  const _BatchPrice({
+    required this.price,
+    this.originalPrice,
+    this.compact = false,
+  });
+
+  final double price;
+  final double? originalPrice;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    if (price <= 0) {
+      return Text(
+        'ফ্রি',
+        style: TextStyle(
+          color: AppConstants.primary,
+          fontSize: compact ? 17 : 24,
+          fontWeight: FontWeight.w800,
+        ),
+      );
+    }
+    final hasDiscount = originalPrice != null && originalPrice! > price;
+    final discountPercent = hasDiscount
+        ? ((originalPrice! - price) / originalPrice! * 100).round()
+        : 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasDiscount)
+          Wrap(
+            spacing: 7,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                _formatPrice(originalPrice!),
+                style: const TextStyle(
+                  color: AppConstants.mutedText,
+                  fontSize: 12,
+                  decoration: TextDecoration.lineThrough,
+                ),
+              ),
+              Text(
+                '$discountPercent% ছাড়',
+                style: const TextStyle(
+                  color: Color(0xFF167A53),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        Text(
+          _formatPrice(price),
+          style: TextStyle(
+            color: AppConstants.primary,
+            fontSize: compact ? 18 : 24,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ExamInfoChip extends StatelessWidget {
+  const _ExamInfoChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEAF3F2),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: AppConstants.primary),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppConstants.primary,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _BatchStatePill extends StatelessWidget {
+  const _BatchStatePill({
+    required this.label,
+    required this.icon,
+    required this.color,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _PaymentReviewNotice extends StatelessWidget {
+  const _PaymentReviewNotice();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF6DF),
+          border: Border.all(color: const Color(0xFFF0D28A)),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.hourglass_top, color: Color(0xFF9A6900), size: 19),
+            SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'পেমেন্ট যাচাই চলছে',
+                    style: TextStyle(
+                      color: Color(0xFF765000),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Admin approve করলে ব্যাচে যুক্ত হবেন।',
+                    style: TextStyle(color: Color(0xFF765000), fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
 class _BatchExamTile extends StatelessWidget {
   const _BatchExamTile(
-      {required this.exam, required this.enrolled, required this.isDemo});
+      {required this.exam,
+      required this.enrolled,
+      required this.isDemo,
+      required this.batchId,
+      required this.hasWritten});
 
   final Map<String, dynamic> exam;
   final bool enrolled;
   final bool isDemo;
+  final String batchId;
+  final bool hasWritten;
 
   @override
   Widget build(BuildContext context) {
     final startsAt = DateTime.parse(exam['starts_at'] as String).toLocal();
     final endsAt = DateTime.parse(exam['ends_at'] as String).toLocal();
     final now = DateTime.now();
-    final live = !now.isBefore(startsAt) && now.isBefore(endsAt);
-    final state = now.isBefore(startsAt)
+    final isLive = !now.isBefore(startsAt) && now.isBefore(endsAt);
+    final isUpcoming = now.isBefore(startsAt);
+    final state = isUpcoming
         ? 'আসন্ন'
-        : live
+        : isLive
             ? 'এখন চলছে'
             : 'সময় শেষ';
-    return Card(
-      margin: const EdgeInsets.only(bottom: 9),
-      child: ListTile(
-        title: Text(
-            '${exam['title'] as String? ?? ''}${isDemo ? '  •  DEMO' : ''}',
-            style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(
-            '${_formatDate(startsAt)}  •  ${exam['duration_minutes']} মিনিট  •  ${exam['question_count']} প্রশ্ন\n$state'),
-        isThreeLine: true,
-        trailing: live && (enrolled || isDemo)
-            ? FilledButton(
-                onPressed: () => context.push('/exam/${exam['id']}'),
-                child: Text(isDemo && !enrolled ? 'Demo দিন' : 'পরীক্ষা দিন'))
-            : const Icon(Icons.schedule),
-      ),
+    final stateColor = isLive
+        ? const Color(0xFF167A53)
+        : isUpcoming
+            ? AppConstants.primary
+            : AppConstants.mutedText;
+    final canStart = isLive && (enrolled || isDemo);
+    final details = Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: stateColor.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(
+            isLive
+                ? Icons.play_circle_outline
+                : isUpcoming
+                    ? Icons.event_outlined
+                    : Icons.task_alt_outlined,
+            color: stateColor,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${exam['title'] as String? ?? ''}${isDemo ? '  ·  DEMO' : ''}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppConstants.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                '${_formatDate(startsAt)}  ·  ${exam['duration_minutes']} মিনিট  ·  ${exam['question_count']} প্রশ্ন',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppConstants.mutedText,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final statePill = _BatchStatePill(
+      label: state,
+      icon: isLive
+          ? Icons.circle
+          : isUpcoming
+              ? Icons.schedule
+              : Icons.check_circle_outline,
+      color: stateColor,
+    );
+    final examAction = canStart
+        ? FilledButton.icon(
+            onPressed: () => context.push('/exam/${exam['id']}'),
+            icon: const Icon(Icons.arrow_forward, size: 17),
+            label: Text(isDemo && !enrolled ? 'Demo দিন' : 'পরীক্ষা দিন'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppConstants.primary,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          )
+        : null;
+    final topicId = exam['topic_id']?.toString();
+    final writtenAction = canStart && hasWritten && topicId != null
+        ? OutlinedButton.icon(
+            onPressed: () => context.push(Uri(
+              path: '/written-practice',
+              queryParameters: {
+                'topicId': topicId,
+                'topicName': exam['topic_name']?.toString() ?? 'লিখিত পরীক্ষা',
+                'mode': 'exam',
+                'examId': exam['id'].toString(),
+                'batchId': batchId,
+              },
+            ).toString()),
+            icon: const Icon(Icons.camera_alt_outlined, size: 17),
+            label: const Text('লিখিত উত্তর'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppConstants.primary,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          )
+        : null;
+    final actions = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: WrapAlignment.end,
+      children: [
+        if (examAction != null) examAction,
+        if (writtenAction != null) writtenAction,
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 620;
+        return Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: AppConstants.surface,
+            border: Border.all(color: const Color(0xFFE2E9E8)),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    details,
+                    const SizedBox(height: 13),
+                    Row(
+                      children: [
+                        statePill,
+                        const Spacer(),
+                        if (canStart) Flexible(child: actions),
+                      ],
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: details),
+                    const SizedBox(width: 18),
+                    statePill,
+                    if (canStart) ...[
+                      const SizedBox(width: 12),
+                      actions,
+                    ],
+                  ],
+                ),
+        );
+      },
     );
   }
 }
@@ -806,9 +1484,14 @@ class _CreateExamBatchDialog extends StatefulWidget {
 
 class _CreateExamBatchDialogState extends State<_CreateExamBatchDialog> {
   final _name = TextEditingController();
+  final _shortDescription = TextEditingController();
   final _description = TextEditingController();
   final _price = TextEditingController();
+  final _originalPrice = TextEditingController();
+  final _examCountOverride = TextEditingController();
+  final _enrolledCountOverride = TextEditingController();
   String _type = _dashboardExamTypes.first;
+  String _batchQuestionType = 'both';
   Exam? _selectedExam;
   DateTime _scheduledAt = DateTime.now().add(const Duration(days: 1));
   final List<Map<String, String>> _scheduledExams = [];
@@ -823,12 +1506,19 @@ class _CreateExamBatchDialogState extends State<_CreateExamBatchDialog> {
     final batch = widget.initialBatch;
     if (batch == null) return;
     _name.text = batch['name'] as String? ?? '';
+    _shortDescription.text = batch['short_description'] as String? ?? '';
     _description.text = batch['description'] as String? ?? '';
     _type = batch['exam_type'] as String? ?? _type;
+    _batchQuestionType =
+        batch['batch_question_type'] as String? ?? _batchQuestionType;
     _imageUrl = batch['image_url'] as String?;
     final batchPrice = double.tryParse(batch['price']?.toString() ?? '') ?? 0;
     _isPaid = batchPrice > 0;
     _price.text = batchPrice > 0 ? batchPrice.toString() : '';
+    _originalPrice.text = batch['original_price']?.toString() ?? '';
+    _examCountOverride.text = batch['exam_count_override']?.toString() ?? '';
+    _enrolledCountOverride.text =
+        batch['enrolled_count_override']?.toString() ?? '';
     _demoExamIds.addAll(
       (batch['demo_exam_ids'] as List<dynamic>? ?? const [])
           .map((id) => id.toString()),
@@ -895,14 +1585,45 @@ class _CreateExamBatchDialogState extends State<_CreateExamBatchDialog> {
       );
       return;
     }
+    final originalPriceText = _originalPrice.text.trim();
+    final originalPrice = !_isPaid || originalPriceText.isEmpty
+        ? null
+        : double.tryParse(originalPriceText);
+    final examCountText = _examCountOverride.text.trim();
+    final examCountOverride =
+        examCountText.isEmpty ? null : int.tryParse(examCountText);
+    final enrolledCountText = _enrolledCountOverride.text.trim();
+    final enrolledCountOverride =
+        enrolledCountText.isEmpty ? null : int.tryParse(enrolledCountText);
+    if ((_isPaid &&
+            originalPriceText.isNotEmpty &&
+            (originalPrice == null || originalPrice < price)) ||
+        (examCountText.isNotEmpty &&
+            (examCountOverride == null || examCountOverride < 0)) ||
+        (enrolledCountText.isNotEmpty &&
+            (enrolledCountOverride == null || enrolledCountOverride < 0))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'মূল মূল্য অফার মূল্যের চেয়ে বেশি এবং মোট সংখ্যা ০ বা তার বেশি দিন।',
+          ),
+        ),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       final service = ExamService(apiClient);
       final values = {
         'name': _name.text.trim(),
         'examType': _type,
+        'batchQuestionType': _batchQuestionType,
+        'shortDescription': _shortDescription.text.trim(),
         'description': _description.text.trim(),
         'price': price,
+        'originalPrice': originalPrice,
+        'examCountOverride': examCountOverride,
+        'enrolledCountOverride': enrolledCountOverride,
         'demoExamIds': _demoExamIds.toList(),
         'imageUrl': _imageUrl,
         'exams': _scheduledExams,
@@ -912,8 +1633,13 @@ class _CreateExamBatchDialogState extends State<_CreateExamBatchDialog> {
         await service.createBatch(
           name: values['name']! as String,
           examType: values['examType']! as String,
+          batchQuestionType: values['batchQuestionType']! as String,
+          shortDescription: values['shortDescription']! as String,
           description: values['description']! as String,
           price: values['price']! as double,
+          originalPrice: values['originalPrice'] as double?,
+          examCountOverride: values['examCountOverride'] as int?,
+          enrolledCountOverride: values['enrolledCountOverride'] as int?,
           demoExamIds: values['demoExamIds']! as List<String>,
           imageUrl: values['imageUrl'] as String?,
           exams: values['exams']! as List<Map<String, String>>,
@@ -923,8 +1649,13 @@ class _CreateExamBatchDialogState extends State<_CreateExamBatchDialog> {
           batchId: existingBatch['id'].toString(),
           name: values['name']! as String,
           examType: values['examType']! as String,
+          batchQuestionType: values['batchQuestionType']! as String,
+          shortDescription: values['shortDescription']! as String,
           description: values['description']! as String,
           price: values['price']! as double,
+          originalPrice: values['originalPrice'] as double?,
+          examCountOverride: values['examCountOverride'] as int?,
+          enrolledCountOverride: values['enrolledCountOverride'] as int?,
           demoExamIds: values['demoExamIds']! as List<String>,
           imageUrl: values['imageUrl'] as String?,
           exams: values['exams']! as List<Map<String, String>>,
@@ -939,6 +1670,18 @@ class _CreateExamBatchDialogState extends State<_CreateExamBatchDialog> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _shortDescription.dispose();
+    _description.dispose();
+    _price.dispose();
+    _originalPrice.dispose();
+    _examCountOverride.dispose();
+    _enrolledCountOverride.dispose();
+    super.dispose();
   }
 
   @override
@@ -957,6 +1700,16 @@ class _CreateExamBatchDialogState extends State<_CreateExamBatchDialog> {
                     decoration:
                         const InputDecoration(labelText: 'ব্যাচের নাম')),
                 const SizedBox(height: 12),
+                TextField(
+                  controller: _shortDescription,
+                  maxLength: 160,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'সংক্ষিপ্ত বর্ণনা',
+                    helperText: 'ব্যাচের কার্ডে দেখাবে',
+                  ),
+                ),
+                const SizedBox(height: 8),
                 SegmentedButton<bool>(
                   segments: const [
                     ButtonSegment(value: false, label: Text('Free')),
@@ -969,11 +1722,23 @@ class _CreateExamBatchDialogState extends State<_CreateExamBatchDialog> {
                 if (_isPaid) ...[
                   const SizedBox(height: 10),
                   TextField(
+                    controller: _originalPrice,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'মূল মূল্য (৳)',
+                      prefixText: '৳ ',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
                     controller: _price,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
-                        labelText: 'Custom price (৳)', prefixText: '৳ '),
+                      labelText: 'ডিসকাউন্টেড / অফার মূল্য (৳)',
+                      prefixText: '৳ ',
+                    ),
                   ),
                 ],
                 const SizedBox(height: 10),
@@ -1017,10 +1782,58 @@ class _CreateExamBatchDialogState extends State<_CreateExamBatchDialog> {
                       setState(() => _type = value ?? widget.examTypes.first),
                 ),
                 const SizedBox(height: 10),
+                const Text(
+                  'প্রশ্নের ধরন',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'mcq', label: Text('MCQ')),
+                    ButtonSegment(value: 'written', label: Text('Written')),
+                    ButtonSegment(value: 'both', label: Text('Both')),
+                  ],
+                  selected: {_batchQuestionType},
+                  onSelectionChanged: _saving
+                      ? null
+                      : (selection) =>
+                          setState(() => _batchQuestionType = selection.first),
+                  showSelectedIcon: false,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _examCountOverride,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'মোট পরীক্ষা',
+                          hintText: 'Auto',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _enrolledCountOverride,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'মোট Enrolled',
+                          hintText: 'Auto',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
                 TextField(
                     controller: _description,
-                    maxLines: 2,
-                    decoration: const InputDecoration(labelText: 'বর্ণনা')),
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'বিস্তারিত বর্ণনা',
+                      helperText: 'Details পেজে পুরো বর্ণনা দেখাবে',
+                    )),
                 const Divider(height: 28),
                 DropdownButtonFormField<Exam>(
                   value: _selectedExam,
@@ -1273,186 +2086,218 @@ class _BatchFilterGroup extends StatelessWidget {
 }
 
 class _PublicBatchCard extends StatelessWidget {
-  const _PublicBatchCard({required this.batch, required this.onTap});
+  const _PublicBatchCard({
+    required this.batch,
+    required this.onTap,
+    this.onPayNow,
+  });
 
   final Map<String, dynamic> batch;
   final VoidCallback onTap;
+  final VoidCallback? onPayNow;
 
   @override
   Widget build(BuildContext context) {
-    final description = (batch['description'] as String? ?? '').trim();
+    final shortDescription =
+        (batch['short_description'] as String? ?? '').trim();
+    final description = shortDescription.isNotEmpty
+        ? shortDescription
+        : (batch['description'] as String? ?? '').trim();
     final price = double.tryParse(batch['price']?.toString() ?? '') ?? 0;
-    final demoCount = (batch['demo_exam_ids'] as Iterable? ?? const []).length;
+    final originalPrice =
+        double.tryParse(batch['original_price']?.toString() ?? '');
+    final hasDemo =
+        (batch['demo_exam_ids'] as Iterable? ?? const []).isNotEmpty;
     final questionTypes = (batch['question_types'] as Iterable? ?? const [])
         .map((type) => type.toString().toLowerCase())
         .toSet();
+    final metrics = Wrap(
+      spacing: 7,
+      runSpacing: 7,
+      children: [
+        _BatchMetric(
+          icon: Icons.assignment_outlined,
+          label: '${batch['exam_count'] ?? 0}টি পরীক্ষা',
+        ),
+        _BatchMetric(
+          icon: Icons.groups_outlined,
+          label: '${batch['enrolled_count'] ?? 0} জন enrolled',
+        ),
+        if (hasDemo)
+          const _BatchMetric(
+            icon: Icons.play_circle_outline,
+            label: 'ডেমো আছে',
+          ),
+        for (final type in questionTypes)
+          _BatchTag(
+            label: type == 'mcq'
+                ? 'MCQ'
+                : type == 'written'
+                    ? 'Written'
+                    : type.toUpperCase(),
+          ),
+      ],
+    );
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          batch['name'] as String? ?? '',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 16,
+            height: 1.25,
+            fontWeight: FontWeight.w800,
+            color: AppConstants.primary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        _BatchTag(label: batch['exam_type']?.toString() ?? ''),
+      ],
+    );
+    final summary = description.isEmpty
+        ? null
+        : Text(
+            description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppConstants.mutedText,
+              height: 1.35,
+            ),
+          );
+    final detailsButton = OutlinedButton.icon(
+      onPressed: onTap,
+      icon: const Icon(Icons.arrow_forward, size: 16),
+      label: const Text('বিস্তারিত'),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+    final payNowButton = price > 0 && onPayNow != null
+        ? FilledButton.icon(
+            onPressed: onPayNow,
+            icon: const Icon(Icons.payments_outlined, size: 16),
+            label: const Text('Pay Now'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppConstants.accent,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          )
+        : null;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
-      elevation: 1,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE4EAE9)),
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0xFFE2E9E8)),
       ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _BatchImage(
-                  imageUrl: batch['image_url'] as String?,
-                  width: 62,
-                  height: 62),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 680;
+            final image = _BatchImage(
+              imageUrl: batch['image_url'] as String?,
+              width: isWide ? 76 : 62,
+              height: isWide ? 76 : 62,
+            );
+            if (isWide) {
+              return Row(
+                children: [
+                  image,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text(
-                            batch['name'] as String? ?? '',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: AppConstants.primary),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        _BatchTag(label: batch['exam_type']?.toString() ?? ''),
+                        heading,
+                        if (summary != null) ...[
+                          const SizedBox(height: 7),
+                          summary,
+                        ],
+                        const SizedBox(height: 10),
+                        metrics,
                       ],
-                    ),
-                    if (description.isNotEmpty) ...[
-                      const SizedBox(height: 5),
-                      Text(
-                        description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 13,
-                            color: AppConstants.mutedText,
-                            height: 1.3),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: [
-                        _BatchMetric(
-                          icon: Icons.assignment_outlined,
-                          label: '${batch['exam_count'] ?? 0}টি পরীক্ষা',
-                        ),
-                        _BatchMetric(
-                          icon: Icons.groups_outlined,
-                          label: '${batch['enrolled_count'] ?? 0} জন',
-                        ),
-                        _BatchMetric(
-                          icon: price > 0
-                              ? Icons.payments_outlined
-                              : Icons.check_circle_outline,
-                          label: price > 0 ? _formatPrice(price) : 'Free',
-                        ),
-                        if (demoCount > 0)
-                          _BatchMetric(
-                            icon: Icons.play_circle_outline,
-                            label: '$demoCountটি Demo',
-                          ),
-                        for (final type in questionTypes)
-                          _BatchTag(
-                              label: type == 'mcq'
-                                  ? 'MCQ'
-                                  : type == 'written'
-                                      ? 'Written'
-                                      : type.toUpperCase()),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(left: 8, top: 8),
-                child: Material(
-                  color:
-                      price > 0 ? AppConstants.accent : const Color(0xFFE7F7F2),
-                  borderRadius: BorderRadius.circular(10),
-                  child: InkWell(
-                    onTap: onTap,
-                    borderRadius: BorderRadius.circular(10),
-                    child: SizedBox(
-                      width: 118,
-                      height: 48,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: price > 0
-                              ? [
-                                  const Icon(Icons.payments_outlined,
-                                      size: 16, color: Colors.white),
-                                  const SizedBox(width: 6),
-                                  Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Pay ${_formatPrice(price)}',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          height: 1.1,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      const Text(
-                                        'to Enroll',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          height: 1.1,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ]
-                              : [
-                                  const Icon(Icons.check_circle_outline,
-                                      size: 16, color: Color(0xFF0E7A66)),
-                                  const SizedBox(width: 5),
-                                  const Flexible(
-                                    child: Text(
-                                      'Free Enroll',
-                                      maxLines: 2,
-                                      textAlign: TextAlign.center,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        height: 1.1,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFF0E7A66),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                        ),
-                      ),
                     ),
                   ),
+                  const SizedBox(width: 20),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      _BatchPrice(
+                        price: price,
+                        originalPrice: originalPrice,
+                        compact: true,
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          if (payNowButton != null) payNowButton,
+                          detailsButton,
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    image,
+                    const SizedBox(width: 12),
+                    Expanded(child: heading),
+                  ],
                 ),
-              ),
-              const Padding(
-                padding: EdgeInsets.only(left: 4, top: 20),
-                child: Icon(Icons.chevron_right, color: AppConstants.mutedText),
-              ),
-            ],
-          ),
+                if (summary != null) ...[
+                  const SizedBox(height: 12),
+                  summary,
+                ],
+                const SizedBox(height: 12),
+                metrics,
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: Divider(height: 1),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _BatchPrice(
+                        price: price,
+                        originalPrice: originalPrice,
+                        compact: true,
+                      ),
+                    ),
+                    if (payNowButton != null) ...[
+                      payNowButton,
+                      const SizedBox(width: 8),
+                    ],
+                    detailsButton,
+                  ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

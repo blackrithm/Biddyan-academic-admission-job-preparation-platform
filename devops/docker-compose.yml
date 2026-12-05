@@ -19,6 +19,10 @@ services:
       - ./migrate-courses.sql:/docker-entrypoint-initdb.d/zzzz-migrate-courses.sql
       - ./migrate-course-module-topic-path.sql:/docker-entrypoint-initdb.d/zzzzz-migrate-course-module-topic-path.sql
       - ./migrate-publications.sql:/docker-entrypoint-initdb.d/zzzzzz-migrate-publications.sql
+      - ./migrate-exam-batch-catalog-fields.sql:/docker-entrypoint-initdb.d/zzzzzzz-migrate-exam-batch-catalog-fields.sql
+      - ./migrate-exam-batch-schedule-title.sql:/docker-entrypoint-initdb.d/zzzzzzzz-migrate-exam-batch-schedule-title.sql
+      - ./migrate-exam-batch-exam-groups.sql:/docker-entrypoint-initdb.d/zzzzzzzzz-migrate-exam-batch-exam-groups.sql
+      - ./migrate-exam-batch-open-access.sql:/docker-entrypoint-initdb.d/zzzzzzzzzz-migrate-exam-batch-open-access.sql
     networks:
       - biddyan-network
 

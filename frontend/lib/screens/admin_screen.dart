@@ -49,6 +49,11 @@ class _AdminManagementHub extends StatelessWidget {
   Widget build(BuildContext context) {
     final options = [
       _AdminOption(
+          'ইউজার ম্যানেজমেন্ট',
+          'স্টুডেন্ট ও অ্যাডমিন দেখুন, এডিট ও exam/batch তথ্য পরিচালনা করুন',
+          Icons.manage_accounts_outlined,
+          '/admin/users'),
+      _AdminOption(
           'পরীক্ষা পরিচালনা',
           'Exam তৈরি, প্রশ্ন সেট ও সময় manage করুন',
           Icons.assignment_outlined,
@@ -63,12 +68,17 @@ class _AdminManagementHub extends StatelessWidget {
           'মোবাইল পেমেন্ট যাচাই করে approve বা fail করুন',
           Icons.payments_outlined,
           '/admin/exam-batch-enrollers'),
-        _AdminOption(
+      _AdminOption(
+          'Written Exam Manager',
+          'শিক্ষার্থীদের খাতা দেখুন, marking করুন ও নম্বর দিন',
+          Icons.draw_outlined,
+          '/admin/written-exam-manager'),
+      _AdminOption(
           'ভিডিও কোর্স',
           'কোর্স, মডিউল, YouTube lesson, নোট ও পরীক্ষা তৈরি করুন',
           Icons.ondemand_video_outlined,
           '/admin/courses'),
-        _AdminOption(
+      _AdminOption(
           'Course Payment Review',
           'কোর্স enrollment-এর mobile banking পেমেন্ট যাচাই করুন',
           Icons.fact_check_outlined,
@@ -87,31 +97,31 @@ class _AdminManagementHub extends StatelessWidget {
           'নিজস্ব বই, notes ও slides তৈরি করে PDF হিসেবে প্রকাশ করুন',
           Icons.menu_book_outlined,
           '/admin/book-maker'),
-        _AdminOption(
+      _AdminOption(
           'Books, PDF & Materials',
           'Book, PDF ও study material যোগ করুন',
           Icons.menu_book_outlined,
           '/admin/materials'),
-          _AdminOption(
-            'Real Viva পরিচালনা',
-            'JSON transcript upload, update ও publish করুন',
-            Icons.record_voice_over_outlined,
-            '/admin/vivas'),
-            _AdminOption(
-              'Maps প্রশ্ন পরিচালনা',
-              'Country ও subtopic অনুযায়ী map question JSON upload করুন',
-              Icons.public_outlined,
-              '/admin/maps'),
-              _AdminOption(
-                'ভিডিও পরিচালনা',
-                'Video topic/subtopic-এ YouTube বা Facebook link যোগ করুন',
-                Icons.video_library_outlined,
-                '/admin/videos'),
-              _AdminOption(
-                'Learning Content পরিচালনা',
-                'Vocabulary, English, Translation, News, Grammar ও আরও content upload করুন',
-                Icons.auto_stories_outlined,
-                '/admin/learning-content'),
+      _AdminOption(
+          'Real Viva পরিচালনা',
+          'JSON transcript upload, update ও publish করুন',
+          Icons.record_voice_over_outlined,
+          '/admin/vivas'),
+      _AdminOption(
+          'Maps প্রশ্ন পরিচালনা',
+          'Country ও subtopic অনুযায়ী map question JSON upload করুন',
+          Icons.public_outlined,
+          '/admin/maps'),
+      _AdminOption(
+          'ভিডিও পরিচালনা',
+          'Video topic/subtopic-এ YouTube বা Facebook link যোগ করুন',
+          Icons.video_library_outlined,
+          '/admin/videos'),
+      _AdminOption(
+          'Learning Content পরিচালনা',
+          'Vocabulary, English, Translation, News, Grammar ও আরও content upload করুন',
+          Icons.auto_stories_outlined,
+          '/admin/learning-content'),
       _AdminOption(
           'চাকরি / রুটিন / ফলাফল',
           'PDF দিয়ে চাকরির বিজ্ঞপ্তি, পরীক্ষার রুটিন ও ফলাফল publish করুন',
@@ -132,32 +142,32 @@ class _AdminManagementHub extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
             children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: Text('কী পরিচালনা করবেন?',
-                style: Theme.of(context).textTheme.headlineSmall),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-              'একটি section নির্বাচন করলে সেটি আলাদা management page-এ খুলবে.'),
-          const SizedBox(height: 14),
-          for (final option in options) ...[
-            Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                minTileHeight: 64,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-                leading: CircleAvatar(
-                    radius: 20, child: Icon(option.icon, size: 21)),
-                title: Text(option.title,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(option.description),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(option.path),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Text('কী পরিচালনা করবেন?',
+                    style: Theme.of(context).textTheme.headlineSmall),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              const Text(
+                  'একটি section নির্বাচন করলে সেটি আলাদা management page-এ খুলবে.'),
+              const SizedBox(height: 14),
+              for (final option in options) ...[
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    minTileHeight: 64,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                    leading: CircleAvatar(
+                        radius: 20, child: Icon(option.icon, size: 21)),
+                    title: Text(option.title,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(option.description),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push(option.path),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

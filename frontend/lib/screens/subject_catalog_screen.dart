@@ -13,6 +13,8 @@ import '../widgets/bookmark_button.dart';
 import '../widgets/video_embed.dart';
 import 'mobile_dashboard.dart';
 
+enum _CatalogSection { mcq, written, video }
+
 class SubjectCatalogScreen extends ConsumerStatefulWidget {
   const SubjectCatalogScreen({
     super.key,
@@ -38,6 +40,7 @@ class SubjectCatalogScreen extends ConsumerStatefulWidget {
 
 class _SubjectCatalogScreenState extends ConsumerState<SubjectCatalogScreen> {
   late Future<_CatalogData> _catalog;
+  _CatalogSection _activeSection = _CatalogSection.mcq;
 
   @override
   void initState() {
@@ -183,27 +186,53 @@ class _SubjectCatalogScreenState extends ConsumerState<SubjectCatalogScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      _CatalogTopicSection(
-                        title: 'MCQ Section',
-                        emptyMessage: 'এই category-তে কোনো MCQ topic নেই।',
-                        roots: _topicsByQuestionType(filtered, 'mcq'),
-                        questions: snapshot.data!.questions,
-                        writtenQuestions: snapshot.data!.writtenQuestions,
-                        autoOpenCreate: widget.createExam,
+                      SegmentedButton<_CatalogSection>(
+                        showSelectedIcon: false,
+                        expandedInsets: EdgeInsets.zero,
+                        segments: const [
+                          ButtonSegment(
+                            value: _CatalogSection.mcq,
+                            icon: Icon(Icons.quiz_outlined),
+                            label: Text('MCQ'),
+                          ),
+                          ButtonSegment(
+                            value: _CatalogSection.written,
+                            icon: Icon(Icons.edit_note_outlined),
+                            label: Text('Written'),
+                          ),
+                          ButtonSegment(
+                            value: _CatalogSection.video,
+                            icon: Icon(Icons.play_circle_outline),
+                            label: Text('Video'),
+                          ),
+                        ],
+                        selected: {_activeSection},
+                        onSelectionChanged: (value) =>
+                            setState(() => _activeSection = value.first),
                       ),
-                      const SizedBox(height: 20),
-                      _CatalogTopicSection(
-                        title: 'Written Section',
-                        emptyMessage: 'এই category-তে কোনো Written topic নেই।',
-                        roots: _topicsByQuestionType(filtered, 'written'),
-                        questions: snapshot.data!.questions,
-                        writtenQuestions: snapshot.data!.writtenQuestions,
-                      ),
-                      const SizedBox(height: 20),
-                      _CatalogVideoSection(
-                        roots: _topicsByQuestionType(filtered, 'video'),
-                        videos: snapshot.data!.videos,
-                      ),
+                      const SizedBox(height: 12),
+                      switch (_activeSection) {
+                        _CatalogSection.mcq => _CatalogTopicSection(
+                            title: 'MCQ Section',
+                            emptyMessage: 'এই category-তে কোনো MCQ topic নেই।',
+                            roots: _topicsByQuestionType(filtered, 'mcq'),
+                            questions: snapshot.data!.questions,
+                            writtenQuestions: snapshot.data!.writtenQuestions,
+                            autoOpenCreate: widget.createExam,
+                          ),
+                        _CatalogSection.written => _CatalogTopicSection(
+                            title: 'Written Section',
+                            emptyMessage:
+                                'এই category-তে কোনো Written topic নেই।',
+                            roots: _topicsByQuestionType(filtered, 'written'),
+                            questions: snapshot.data!.questions,
+                            writtenQuestions: snapshot.data!.writtenQuestions,
+                          ),
+                        _CatalogSection.video => _CatalogVideoSection(
+                            roots: _topicsByQuestionType(filtered, 'video'),
+                            videos: snapshot.data!.videos,
+                          ),
+                      },
                       if (filtered.isEmpty) ...[
                         const SizedBox(height: 24),
                         const Center(
@@ -221,6 +250,354 @@ class _SubjectCatalogScreenState extends ConsumerState<SubjectCatalogScreen> {
       bottomNavigationBar: BrandBottomNavigation(
         selectedIndex: 2,
         onSelected: (index) => BrandBottomNavigation.navigate(context, index),
+      ),
+    );
+  }
+}
+
+enum _TopicPickerFilter { all, chapters, selected }
+
+class _TopicPickerEntry {
+  const _TopicPickerEntry({
+    required this.topic,
+    required this.path,
+    required this.ancestorIds,
+    required this.depth,
+  });
+
+  final TopicNode topic;
+  final String path;
+  final List<String> ancestorIds;
+  final int depth;
+}
+
+class _CustomExamTopicPicker extends StatefulWidget {
+  const _CustomExamTopicPicker({
+    required this.roots,
+    required this.questionCount,
+    required this.selectedCounts,
+    required this.expandedTopicIds,
+    required this.onSelectionChanged,
+  });
+
+  final List<TopicNode> roots;
+  final int Function(TopicNode topic) questionCount;
+  final Map<String, int> selectedCounts;
+  final Set<String> expandedTopicIds;
+  final VoidCallback onSelectionChanged;
+
+  @override
+  State<_CustomExamTopicPicker> createState() => _CustomExamTopicPickerState();
+}
+
+class _CustomExamTopicPickerState extends State<_CustomExamTopicPicker> {
+  final _searchController = TextEditingController();
+  String _query = '';
+  _TopicPickerFilter _filter = _TopicPickerFilter.all;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<_TopicPickerEntry> _entries() {
+    final entries = <_TopicPickerEntry>[];
+    void visit(List<TopicNode> nodes, List<String> ancestorIds,
+        List<String> ancestorNames) {
+      for (final topic in nodes) {
+        final pathNames = [...ancestorNames, topic.name];
+        if (widget.questionCount(topic) > 0) {
+          entries.add(_TopicPickerEntry(
+            topic: topic,
+            path: pathNames.join(' / '),
+            ancestorIds: ancestorIds,
+            depth: ancestorIds.length,
+          ));
+        }
+        visit(topic.children, [...ancestorIds, topic.id], pathNames);
+      }
+    }
+
+    visit(widget.roots, const [], const []);
+    return entries;
+  }
+
+  List<_TopicPickerEntry> _visibleEntries(List<_TopicPickerEntry> entries) {
+    final query = _query.toLowerCase();
+    return entries.where((entry) {
+      final topic = entry.topic;
+      final selected = widget.selectedCounts.containsKey(topic.id);
+      final matchesQuery = query.isEmpty ||
+          topic.name.toLowerCase().contains(query) ||
+          entry.path.toLowerCase().contains(query);
+      if (!matchesQuery) return false;
+      switch (_filter) {
+        case _TopicPickerFilter.chapters:
+          return topic.children.isEmpty;
+        case _TopicPickerFilter.selected:
+          return selected;
+        case _TopicPickerFilter.all:
+          if (query.isNotEmpty) return true;
+          return entry.ancestorIds.every(
+            (ancestorId) => widget.expandedTopicIds.contains(ancestorId),
+          );
+      }
+    }).toList();
+  }
+
+  void _toggleSelection(_TopicPickerEntry entry, bool selected) {
+    final selectedCounts = widget.selectedCounts;
+    if (selected) {
+      final descendants = <String>{};
+      void collect(TopicNode topic) {
+        descendants.add(topic.id);
+        for (final child in topic.children) {
+          collect(child);
+        }
+      }
+
+      collect(entry.topic);
+      selectedCounts.removeWhere((id, _) =>
+          descendants.contains(id) || entry.ancestorIds.contains(id));
+      final available = widget.questionCount(entry.topic);
+      selectedCounts[entry.topic.id] = available.clamp(1, 10);
+    } else {
+      selectedCounts.remove(entry.topic.id);
+    }
+    widget.onSelectionChanged();
+  }
+
+  void _changeQuantity(TopicNode topic, int delta) {
+    final current = widget.selectedCounts[topic.id] ?? 1;
+    final maximum = widget.questionCount(topic);
+    widget.selectedCounts[topic.id] = (current + delta).clamp(1, maximum);
+    widget.onSelectionChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = _visibleEntries(_entries());
+    final totalQuestions = widget.selectedCounts.values.fold<int>(
+      0,
+      (total, count) => total + count,
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F8F8),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFDCE6E5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _searchController,
+            onChanged: (value) => setState(() => _query = value.trim()),
+            decoration: InputDecoration(
+              hintText: 'বিষয় বা অধ্যায় খুঁজুন',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'সার্চ মুছুন',
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+              isDense: true,
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFDCE6E5)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFDCE6E5)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            children: [
+              _filterChip('সব', _TopicPickerFilter.all),
+              _filterChip('অধ্যায়', _TopicPickerFilter.chapters),
+              _filterChip('নির্বাচিত', _TopicPickerFilter.selected),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${widget.selectedCounts.length}টি নির্বাচিত',
+                  style: const TextStyle(
+                    color: AppConstants.primary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                '$totalQuestionsটি প্রশ্ন',
+                style: const TextStyle(
+                  color: AppConstants.mutedText,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 245,
+            child: entries.isEmpty
+                ? const Center(
+                    child: Text(
+                      'মিল থাকা বিষয় বা অধ্যায় পাওয়া যায়নি',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppConstants.mutedText),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: entries.length,
+                    separatorBuilder: (_, __) =>
+                        const Divider(height: 1, indent: 40),
+                    itemBuilder: (context, index) =>
+                        _buildEntry(entries[index]),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip(String label, _TopicPickerFilter filter) => ChoiceChip(
+        label: Text(label),
+        selected: _filter == filter,
+        showCheckmark: false,
+        visualDensity: VisualDensity.compact,
+        onSelected: (_) => setState(() => _filter = filter),
+      );
+
+  Widget _buildEntry(_TopicPickerEntry entry) {
+    final topic = entry.topic;
+    final available = widget.questionCount(topic);
+    final selectedCount = widget.selectedCounts[topic.id];
+    final treeView = _filter == _TopicPickerFilter.all && _query.isEmpty;
+    final showExpand = treeView && topic.children.isNotEmpty;
+    final expanded = widget.expandedTopicIds.contains(topic.id);
+
+    return Padding(
+      padding: EdgeInsets.only(left: treeView ? entry.depth * 14.0 : 0),
+      child: Row(
+        children: [
+          if (showExpand)
+            SizedBox(
+              width: 30,
+              height: 38,
+              child: IconButton(
+                tooltip: expanded ? 'বিষয়টি গুটিয়ে নিন' : 'অধ্যায় দেখুন',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                onPressed: () => setState(() {
+                  if (expanded) {
+                    widget.expandedTopicIds.remove(topic.id);
+                  } else {
+                    widget.expandedTopicIds.add(topic.id);
+                  }
+                }),
+                icon: Icon(
+                  expanded ? Icons.expand_more : Icons.chevron_right,
+                  size: 20,
+                  color: AppConstants.mutedText,
+                ),
+              ),
+            )
+          else
+            const SizedBox(width: 30),
+          SizedBox(
+            width: 34,
+            height: 40,
+            child: Checkbox(
+              visualDensity: VisualDensity.compact,
+              value: selectedCount != null,
+              onChanged: (value) => _toggleSelection(entry, value == true),
+            ),
+          ),
+          Expanded(
+            child: InkWell(
+              onTap: () => _toggleSelection(entry, selectedCount == null),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      topic.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppConstants.primary,
+                        fontSize: 13,
+                        fontWeight: topic.children.isEmpty
+                            ? FontWeight.w600
+                            : FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      treeView
+                          ? '${available}টি প্রশ্ন${topic.children.isEmpty ? ' · অধ্যায়' : ' · ${topic.children.length}টি উপবিষয়'}'
+                          : '${entry.path} · $availableটি প্রশ্ন',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppConstants.mutedText,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (selectedCount != null) ...[
+            IconButton(
+              tooltip: 'একটি কমান',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 30, height: 34),
+              padding: EdgeInsets.zero,
+              onPressed: selectedCount > 1 ? () => _changeQuantity(topic, -1) : null,
+              icon: const Icon(Icons.remove_circle_outline, size: 18),
+            ),
+            SizedBox(
+              width: 24,
+              child: Text(
+                '$selectedCount',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+            IconButton(
+              tooltip: 'একটি বাড়ান',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 30, height: 34),
+              padding: EdgeInsets.zero,
+              onPressed: selectedCount < available
+                  ? () => _changeQuantity(topic, 1)
+                  : null,
+              icon: const Icon(Icons.add_circle_outline, size: 18),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -415,6 +792,7 @@ class _VideoTopicBranch extends StatelessWidget {
   Widget build(BuildContext context) {
     final topicVideos =
         videos.where((video) => video.topicId == node.id).toList();
+    final totalVideos = _countTopicVideos(node, videos);
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       clipBehavior: Clip.antiAlias,
@@ -424,7 +802,7 @@ class _VideoTopicBranch extends StatelessWidget {
             color: AppConstants.primary),
         title: Text(node.name,
             style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text('${topicVideos.length}টি ভিডিও'),
+        subtitle: Text('$totalVideosটি ভিডিও'),
         children: [
           for (final video in topicVideos) _VideoEntryExpansion(video: video),
           for (final child in node.children)
@@ -442,6 +820,13 @@ class _VideoTopicBranch extends StatelessWidget {
     );
   }
 }
+
+int _countTopicVideos(TopicNode node, List<TopicVideo> videos) =>
+    videos.where((video) => video.topicId == node.id).length +
+    node.children.fold<int>(
+      0,
+      (total, child) => total + _countTopicVideos(child, videos),
+    );
 
 class _VideoEntryExpansion extends StatelessWidget {
   const _VideoEntryExpansion({required this.video});
@@ -1129,6 +1514,16 @@ class _TopicBrowserState extends State<_TopicBrowser> {
     final selectedCounts = <String, int>{
       initialTopic.id: _questionCount(initialTopic).clamp(1, 10),
     };
+    List<String>? findAncestors(List<TopicNode> nodes) {
+      for (final topic in nodes) {
+        if (topic.id == initialTopic.id) return const [];
+        final childPath = findAncestors(topic.children);
+        if (childPath != null) return [topic.id, ...childPath];
+      }
+      return null;
+    }
+
+    final expandedTopicIds = (findAncestors(widget.roots) ?? <String>[]).toSet();
     final passController = TextEditingController();
     final perQuestionMarkController = TextEditingController(text: '1');
     final negativeController = TextEditingController(text: '0.25');
@@ -1138,9 +1533,18 @@ class _TopicBrowserState extends State<_TopicBrowser> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Create Custom Exam'),
+          title: const Row(
+            children: [
+              Icon(Icons.playlist_add_check_circle_outlined,
+                  color: AppConstants.primary),
+              SizedBox(width: 8),
+              Expanded(child: Text('Create Custom Exam')),
+            ],
+          ),
           content: SizedBox(
-            width: 520,
+            width: MediaQuery.sizeOf(context).width < 600
+                ? MediaQuery.sizeOf(context).width - 72
+                : 520,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1156,85 +1560,18 @@ class _TopicBrowserState extends State<_TopicBrowser> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Topics ও question count',
-                        style: TextStyle(fontWeight: FontWeight.w800)),
+                  const _DialogFieldCaption('বিষয় ও অধ্যায় বাছাই'),
+                  _CustomExamTopicPicker(
+                    roots: widget.roots,
+                    questionCount: _questionCount,
+                    selectedCounts: selectedCounts,
+                    expandedTopicIds: expandedTopicIds,
+                    onSelectionChanged: () => setDialogState(() {}),
                   ),
-                  const SizedBox(height: 6),
-                  for (final topic in topics)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Checkbox(
-                            visualDensity: VisualDensity.compact,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            value: selectedCounts.containsKey(topic.id),
-                            onChanged: (selected) => setDialogState(() {
-                              if (selected == true) {
-                                selectedCounts[topic.id] =
-                                    _questionCount(topic).clamp(1, 50);
-                              } else {
-                                selectedCounts.remove(topic.id);
-                              }
-                            }),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(topic.name),
-                                Text(
-                                    '${_questionCount(topic)}টি প্রশ্ন available'),
-                              ],
-                            ),
-                          ),
-                          if (selectedCounts.containsKey(topic.id)) ...[
-                            const SizedBox(width: 12),
-                            SizedBox(
-                              width: 84,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  const Padding(
-                                    padding: EdgeInsets.only(bottom: 4),
-                                    child: Text(
-                                      'Qty',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: AppConstants.mutedText,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  TextFormField(
-                                    initialValue: '${selectedCounts[topic.id]}',
-                                    textAlign: TextAlign.center,
-                                    keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(
-                                      isDense: true,
-                                      contentPadding: EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 10),
-                                    ),
-                                    onChanged: (value) {
-                                      final count = int.tryParse(value);
-                                      if (count != null && count > 0)
-                                        selectedCounts[topic.id] = count;
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                  if (topics.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text('এখনো কোনো প্রশ্ন পাওয়া যায়নি।'),
                     ),
                   const Divider(),
                   LayoutBuilder(
@@ -1331,6 +1668,7 @@ class _TopicBrowserState extends State<_TopicBrowser> {
     negativeController.dispose();
     durationController.dispose();
     titleController.dispose();
+    perQuestionMarkController.dispose();
     if (result == null || !mounted) return;
     try {
       final exam = await ExamService(apiClient).generateDynamicMulti(
@@ -1350,7 +1688,6 @@ class _TopicBrowserState extends State<_TopicBrowser> {
             SnackBar(content: Text('পরীক্ষা তৈরি করা যায়নি: $error')));
       }
     }
-    perQuestionMarkController.dispose();
   }
 
   Iterable<TopicNode> _flatten(List<TopicNode> nodes) sync* {

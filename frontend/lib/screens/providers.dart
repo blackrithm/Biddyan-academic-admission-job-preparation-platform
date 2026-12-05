@@ -100,7 +100,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> _handleExpiredSession() async {
-    if (state.user == null) return;
+    final user = state.user;
+    if (user == null) return;
+
+    // A startup/profile request can race with local session restoration and
+    // carry a guest token. Do not clear the restored user in that case.
+    if (apiClient.authToken != user.token) return;
+
     apiClient.authToken = null;
     await _clearSession();
     state = const AuthState(errorMessage: 'Session শেষ হয়েছে; আবার sign in করুন');

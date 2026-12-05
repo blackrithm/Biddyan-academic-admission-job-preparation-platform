@@ -65,11 +65,28 @@ class _VivaListScreenState extends State<VivaListScreen> {
           future: _vivas,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('রিয়েল ভাইভা', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    SizedBox(height: 12),
+                    CircularProgressIndicator(),
+                  ],
+                ),
+              );
             }
             if (snapshot.hasError) {
-              return Center(
-                  child: Text('ভাইভা লোড করা যায়নি: ${snapshot.error}'));
+              return const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('রিয়েল ভাইভা', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    SizedBox(height: 8),
+                    Text('ভাইভা লোড করা যায়নি'),
+                  ],
+                ),
+              );
             }
             final query = _searchController.text.trim().toLowerCase();
             final items =
@@ -102,8 +119,6 @@ class _VivaListScreenState extends State<VivaListScreen> {
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      const _VivaHeader(),
-                      const SizedBox(height: 16),
                       TextField(
                         controller: _searchController,
                         onChanged: (_) => setState(() {}),
@@ -321,42 +336,6 @@ class _VivaDetailScreenState extends State<VivaDetailScreen> {
               ),
             );
           },
-        ),
-      );
-}
-
-class _VivaHeader extends StatelessWidget {
-  const _VivaHeader();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: const Color(0xFFEAF4EC),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.record_voice_over_outlined,
-                color: AppConstants.primary, size: 36),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'রিয়েল ভাইভা',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'বিভিন্ন পদের অভিজ্ঞতা থেকে ভাইভা প্রশ্ন ও উত্তর অনুশীলন করুন।',
-                    style: TextStyle(color: AppConstants.mutedText),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       );
 }

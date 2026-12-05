@@ -10,6 +10,14 @@ import 'mobile_dashboard.dart';
 
 enum ExamTab { live, upcoming, archive }
 
+enum ExamQuestionTypeFilter { all, mcq, written }
+
+bool matchesExamQuestionType(
+  Exam exam,
+  ExamQuestionTypeFilter filter,
+) =>
+    filter == ExamQuestionTypeFilter.all || exam.questionType == filter.name;
+
 bool isCalendarExam(Exam exam) =>
     exam.isLive || exam.startsAt != null || exam.endsAt != null;
 
@@ -35,6 +43,7 @@ class ExamCalendarScreen extends StatefulWidget {
 class _ExamCalendarScreenState extends State<ExamCalendarScreen> {
   late Future<List<Exam>> _exams;
   ExamTab _tab = ExamTab.live;
+  ExamQuestionTypeFilter _questionTypeFilter = ExamQuestionTypeFilter.all;
   DateTime _selectedDate = DateTime.now();
   bool _dateFilterEnabled = false;
 
@@ -96,10 +105,12 @@ class _ExamCalendarScreenState extends State<ExamCalendarScreen> {
               .toSet();
           final filtered = exams.where((exam) {
             final matchesStatus = examCalendarStatus(exam) == _tab;
+            final matchesType =
+                matchesExamQuestionType(exam, _questionTypeFilter);
             final examDate = (exam.startsAt ?? exam.endsAt)?.toLocal();
             final matchesDate = !_dateFilterEnabled ||
                 (examDate != null && _sameDate(examDate, _selectedDate));
-            return matchesStatus && matchesDate;
+            return matchesStatus && matchesType && matchesDate;
           }).toList();
           return RefreshIndicator(
             onRefresh: _refreshExams,
@@ -141,6 +152,27 @@ class _ExamCalendarScreenState extends State<ExamCalendarScreen> {
                   selected: {_tab},
                   onSelectionChanged: (value) =>
                       setState(() => _tab = value.first),
+                ),
+                const SizedBox(height: 14),
+                SegmentedButton<ExamQuestionTypeFilter>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: ExamQuestionTypeFilter.all,
+                      label: Text('সব'),
+                    ),
+                    ButtonSegment(
+                      value: ExamQuestionTypeFilter.mcq,
+                      label: Text('MCQ'),
+                    ),
+                    ButtonSegment(
+                      value: ExamQuestionTypeFilter.written,
+                      label: Text('Written'),
+                    ),
+                  ],
+                  selected: {_questionTypeFilter},
+                  onSelectionChanged: (value) =>
+                      setState(() => _questionTypeFilter = value.first),
                 ),
                 const SizedBox(height: 14),
                 if (filtered.isEmpty)
@@ -194,6 +226,9 @@ class _ExamCalendarScreenState extends State<ExamCalendarScreen> {
       first.day == second.day;
 }
 
+DateTime calendarStripStartDate(DateTime selectedDate) =>
+    selectedDate.subtract(Duration(days: selectedDate.weekday - 1));
+
 class _CalendarStrip extends StatelessWidget {
   const _CalendarStrip({
     required this.selectedDate,
@@ -207,14 +242,25 @@ class _CalendarStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final start =
-        selectedDate.subtract(Duration(days: selectedDate.weekday - 1));
+    final start = calendarStripStartDate(selectedDate);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: List.generate(7, (index) {
+          children: [
+            IconButton(
+              key: const ValueKey('calendar_previous_week'),
+              tooltip: 'আগের সপ্তাহ',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => onChanged(
+                selectedDate.subtract(const Duration(days: 7)),
+              ),
+              icon: const Icon(Icons.chevron_left, size: 22),
+            ),
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: List.generate(7, (index) {
             final date = start.add(Duration(days: index));
             final selected = date.day == selectedDate.day &&
                 date.month == selectedDate.month &&
@@ -263,7 +309,19 @@ class _CalendarStrip extends StatelessWidget {
                 ),
               ),
             );
-          }),
+                }),
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('calendar_next_week'),
+              tooltip: 'পরের সপ্তাহ',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => onChanged(
+                selectedDate.add(const Duration(days: 7)),
+              ),
+              icon: const Icon(Icons.chevron_right, size: 22),
+            ),
+          ],
         ),
       ),
     );
@@ -318,7 +376,7 @@ class _ExamCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    label,
+                    '${exam.questionType == 'written' ? 'Written' : 'MCQ'} · $label',
                     style: TextStyle(
                       color: color,
                       fontSize: 12,
@@ -349,9 +407,17 @@ class _ExamCard extends StatelessWidget {
                   live: live,
                   onPressed: () {
                     if (archived) {
-                      context.push('/exam/${exam.id}/read');
+                      if (exam.questionType == 'written') {
+                        _openWrittenPractice(context, exam, archived: true);
+                      } else {
+                        context.push('/exam/${exam.id}/read');
+                      }
                     } else if (live) {
-                      context.push('/exam/${exam.id}');
+                      if (exam.questionType == 'written') {
+                        _openWrittenPractice(context, exam, archived: false);
+                      } else {
+                        context.push('/exam/${exam.id}');
+                      }
                     } else if (exam.startsAt != null || exam.endsAt != null) {
                       onUpcomingSelected(
                           (exam.startsAt ?? exam.endsAt!).toLocal());
@@ -364,6 +430,21 @@ class _ExamCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static void _openWrittenPractice(
+    BuildContext context,
+    Exam exam, {
+    required bool archived,
+  }) {
+    context.push(Uri(
+      path: '/written-practice',
+      queryParameters: {
+        'topicId': exam.topicId ?? '',
+        'topicName': exam.topicName ?? exam.title,
+        'mode': archived ? 'all' : 'exam',
+      },
+    ).toString());
   }
 
   static String _formatDateTime(DateTime date) {

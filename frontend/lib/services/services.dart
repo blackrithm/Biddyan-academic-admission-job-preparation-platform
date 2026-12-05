@@ -14,6 +14,9 @@ class AppNotification {
     required this.message,
     required this.category,
     this.route = '',
+    this.targetCategory,
+    this.buttonLabel,
+    this.buttonUrl,
   });
 
   final String id;
@@ -21,6 +24,9 @@ class AppNotification {
   final String message;
   final String category;
   final String route;
+  final String? targetCategory;
+  final String? buttonLabel;
+  final String? buttonUrl;
 
   String get displayCategory =>
       category == 'বিদ্বান AI' ? 'Bidwaan AI' : category;
@@ -59,6 +65,9 @@ class AppNotification {
         message: (json['message'] ?? '') as String,
         category: (json['category'] ?? 'সাধারণ') as String,
         route: (json['route'] ?? '') as String,
+        targetCategory: json['targetCategory'] as String?,
+        buttonLabel: json['buttonLabel'] as String?,
+        buttonUrl: json['buttonUrl'] as String?,
       );
 
   static List<AppNotification> defaultItems() => const [
@@ -92,15 +101,77 @@ class NotificationService {
   }
 
   Future<AppNotification> create(
-      {required String title, required String message}) async {
+      {required String title,
+      required String message,
+      String? targetCategory,
+      String? buttonLabel,
+      String? buttonUrl}) async {
     final json = await client.post('notifications', body: {
       'title': title,
       'message': message,
+      if (targetCategory != null) 'targetCategory': targetCategory,
+      if (buttonLabel != null) 'buttonLabel': buttonLabel,
+      if (buttonUrl != null) 'buttonUrl': buttonUrl,
     });
     return AppNotification.fromJson(json as Map<String, dynamic>);
   }
 
   Future<void> remove(String id) => client.delete('notifications/$id');
+}
+
+class AdminUserService {
+  const AdminUserService(this.client);
+
+  final ApiClient client;
+
+  Future<List<Map<String, dynamic>>> list({String? role, String? search}) async {
+    final json = await client.get('admin/users', query: {
+      if (role != null) 'role': role,
+      if (search != null && search.isNotEmpty) 'search': search,
+    });
+    return (json as List<dynamic>)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> create(Map<String, dynamic> body) async {
+    final json = await client.post('admin/users', body: body);
+    return Map<String, dynamic>.from(json as Map);
+  }
+
+  Future<Map<String, dynamic>> update(
+      String userId, Map<String, dynamic> body) async {
+    final json = await client.put('admin/users/$userId', body: body);
+    return Map<String, dynamic>.from(json as Map);
+  }
+
+  Future<void> remove(String userId) => client.delete('admin/users/$userId');
+}
+
+class QuestionBankService {
+  const QuestionBankService(this.client);
+
+  final ApiClient client;
+
+  Future<List<Map<String, dynamic>>> listSets() async {
+    final json = await client.get('admin/question-bank-sets');
+    return (json as List<dynamic>)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
+  }
+
+  Future<void> renameSet({
+    required String type,
+    required String setId,
+    required String title,
+  }) async {
+    await client.put('admin/question-bank-sets/$type/$setId', body: {
+      'title': title,
+    });
+  }
+
+  Future<void> deleteSet({required String type, required String setId}) =>
+      client.delete('admin/question-bank-sets/$type/$setId');
 }
 
 /// Typed API service layer for Bidwaan.
@@ -365,6 +436,18 @@ class TopicService {
     return Map<String, dynamic>.from(json as Map);
   }
 
+  Future<Map<String, dynamic>> copyTopic({
+    required String sourceTopicId,
+    required String? targetParentId,
+    required bool copyContent,
+  }) async {
+    final json = await client.post('topics/$sourceTopicId/copy', body: {
+      'targetParentId': targetParentId,
+      'copyContent': copyContent,
+    });
+    return Map<String, dynamic>.from(json as Map);
+  }
+
   Future<void> delete(String id) async {
     await client.delete('topics/$id');
   }
@@ -553,14 +636,68 @@ class WrittenQuestionService {
 
   Future<Map<String, dynamic>> submit({
     required String topicId,
-    required String userId,
+    String? userId,
     required List<Map<String, String>> answers,
   }) async {
     final json = await client.post('written-exams/$topicId/submit', body: {
-      'userId': userId,
+      if (userId != null) 'userId': userId,
       'answers': answers,
     });
     return Map<String, dynamic>.from(json as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> myAnswers(String examId) async {
+    final json = await client.get('written-exams/my-answers', query: {
+      'examId': examId,
+    });
+    return (json as List<dynamic>)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> uploadAnswer({
+    required String batchId,
+    required String examId,
+    required String questionId,
+    required String fileName,
+    required Uint8List imageBytes,
+  }) async {
+    final json = await client.postMultipart(
+      'exam-batches/$batchId/exams/$examId/questions/$questionId/answers',
+      fields: const {},
+      fileField: 'answer',
+      fileName: fileName,
+      fileBytes: imageBytes,
+    );
+    return Map<String, dynamic>.from(json as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> adminAnswers({
+    String? batchId,
+    String? examId,
+    String status = 'pending',
+  }) async {
+    final json = await client.get('admin/written-exam-answers', query: {
+      if (batchId != null) 'batchId': batchId,
+      if (examId != null) 'examId': examId,
+      'status': status,
+    });
+    return (json as List<dynamic>)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
+  }
+
+  Future<void> reviewAnswer({
+    required String submissionId,
+    required List<Map<String, dynamic>> strokes,
+    required double marksAwarded,
+    required String feedback,
+  }) async {
+    await client.put('admin/written-exam-answers/$submissionId', body: {
+      'strokes': strokes,
+      'marksAwarded': marksAwarded,
+      'feedback': feedback,
+    });
   }
 }
 
@@ -590,6 +727,23 @@ class ExamService {
       'wrongCount': wrongCount,
     });
   }
+
+  Future<List<Map<String, dynamic>>> adminList() async {
+    final json = await client.get('admin/exams');
+    return (json as List<dynamic>)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
+  }
+
+  Future<void> updateAdminExam({
+    required String examId,
+    required Map<String, dynamic> body,
+  }) async {
+    await client.put('admin/exams/$examId', body: body);
+  }
+
+  Future<void> deleteAdminExam(String examId) =>
+      client.delete('admin/exams/$examId');
 
   Future<Exam> create(Map<String, dynamic> body) async {
     final json = await client.post('exams', body: body);
@@ -698,8 +852,13 @@ class ExamService {
   Future<void> createBatch({
     required String name,
     required String examType,
+    required String batchQuestionType,
+    required String shortDescription,
     required String description,
     required double price,
+    required double? originalPrice,
+    required int? examCountOverride,
+    required int? enrolledCountOverride,
     required List<String> demoExamIds,
     String? imageUrl,
     required List<Map<String, String>> exams,
@@ -707,8 +866,13 @@ class ExamService {
     await client.post('exam-batches', body: {
       'name': name,
       'examType': examType,
+      'batchQuestionType': batchQuestionType,
+      'shortDescription': shortDescription,
       'description': description,
       'price': price,
+      'originalPrice': originalPrice,
+      'examCountOverride': examCountOverride,
+      'enrolledCountOverride': enrolledCountOverride,
       'demoExamIds': demoExamIds,
       'imageUrl': imageUrl,
       'exams': exams,
@@ -719,8 +883,13 @@ class ExamService {
     required String batchId,
     required String name,
     required String examType,
+    required String batchQuestionType,
+    required String shortDescription,
     required String description,
     required double price,
+    required double? originalPrice,
+    required int? examCountOverride,
+    required int? enrolledCountOverride,
     required List<String> demoExamIds,
     String? imageUrl,
     required List<Map<String, String>> exams,
@@ -728,8 +897,13 @@ class ExamService {
     await client.put('exam-batches/$batchId', body: {
       'name': name,
       'examType': examType,
+      'batchQuestionType': batchQuestionType,
+      'shortDescription': shortDescription,
       'description': description,
       'price': price,
+      'originalPrice': originalPrice,
+      'examCountOverride': examCountOverride,
+      'enrolledCountOverride': enrolledCountOverride,
       'demoExamIds': demoExamIds,
       'imageUrl': imageUrl,
       'exams': exams,
