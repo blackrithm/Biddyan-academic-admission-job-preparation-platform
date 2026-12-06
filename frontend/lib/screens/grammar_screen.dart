@@ -7,6 +7,7 @@ import '../services/services.dart';
 import '../services/bookmark_service.dart';
 import '../widgets/brand_navigation.dart';
 import '../widgets/learning_content_widgets.dart';
+import '../widgets/learning_inline_ad_banner.dart';
 
 class GrammarScreen extends StatefulWidget {
   const GrammarScreen({super.key, this.service});
@@ -222,6 +223,7 @@ class _GrammarScreenState extends State<GrammarScreen> {
                                             ValueKey('grammar-item-${item.id}'),
                                         number: index + 1,
                                         item: item,
+                                        showAd: shouldShowLearningAd(index),
                                         isExpanded: _isExpanded(item, index),
                                         isBookmarked:
                                             _bookmarkedIds.contains(item.id),
@@ -424,6 +426,7 @@ class _GrammarEntry extends StatelessWidget {
     super.key,
     required this.number,
     required this.item,
+    required this.showAd,
     required this.isExpanded,
     required this.onToggleExpansion,
     required this.isBookmarked,
@@ -432,6 +435,7 @@ class _GrammarEntry extends StatelessWidget {
 
   final int number;
   final LearningContent item;
+  final bool showAd;
   final bool isExpanded;
   final VoidCallback onToggleExpansion;
   final bool isBookmarked;
@@ -442,181 +446,192 @@ class _GrammarEntry extends StatelessWidget {
     final color = item.topic.contains('সমাস')
         ? const Color(0xFF7152A3)
         : const Color(0xFF118F7D);
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: isExpanded ? const Color(0xFF118F7D) : const Color(0xFFE5EBE8),
-          width: isExpanded ? 1 : .7,
-        ),
-      ),
-      child: Column(
-        children: [
-          InkWell(
-            onTap: onToggleExpansion,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              child: Row(
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Card(
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: isExpanded
+                  ? const Color(0xFF118F7D)
+                  : const Color(0xFFE5EBE8),
+              width: isExpanded ? 1 : .7,
+            ),
+          ),
+          child: Column(
+            children: [
+              InkWell(
+                onTap: onToggleExpansion,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                  child: Row(
                     children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: .13),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Icon(
-                          _grammarTopicIcon(item.topic),
-                          color: color,
-                          size: 20,
-                        ),
-                      ),
-                      Positioned(
-                        top: -4,
-                        left: -4,
-                        child: Container(
-                          width: 16,
-                          height: 16,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF118F7D),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            '$number',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 8,
-                              fontWeight: FontWeight.w800,
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: .13),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Icon(
+                              _grammarTopicIcon(item.topic),
+                              color: color,
+                              size: 20,
                             ),
                           ),
+                          Positioned(
+                            top: -4,
+                            left: -4,
+                            child: Container(
+                              width: 16,
+                              height: 16,
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF118F7D),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Text(
+                                '$number',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.title,
+                              style: const TextStyle(
+                                color: AppConstants.primary,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Wrap(
+                              spacing: 7,
+                              runSpacing: 3,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: color.withValues(alpha: .13),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  child: Text(
+                                    item.topic,
+                                    style: TextStyle(
+                                      color: color,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                if (item.summary.isNotEmpty)
+                                  Text(
+                                    item.summary,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppConstants.mutedText,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
                         ),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        key: ValueKey('grammar-bookmark-${item.id}'),
+                        tooltip:
+                            isBookmarked ? 'বুকমার্ক সরান' : 'বুকমার্ক করুন',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: onToggleBookmark,
+                        icon: Icon(
+                          isBookmarked
+                              ? Icons.bookmark_rounded
+                              : Icons.bookmark_border_rounded,
+                          color: isBookmarked
+                              ? const Color(0xFF118F7D)
+                              : AppConstants.mutedText,
+                          size: 19,
+                        ),
+                      ),
+                      Icon(
+                        isExpanded
+                            ? Icons.keyboard_arrow_up
+                            : Icons.keyboard_arrow_down,
+                        color: const Color(0xFF118F7D),
                       ),
                     ],
                   ),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.title,
+                ),
+              ),
+              if (isExpanded) ...[
+                const Divider(height: 1, indent: 14, endIndent: 14),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF2F5F2),
+                          border: Border.all(color: const Color(0xFFE6ECE8)),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Text(
+                          item.content,
                           style: const TextStyle(
                             color: AppConstants.primary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
+                            height: 1.6,
+                            fontSize: 14,
                           ),
                         ),
-                        const SizedBox(height: 5),
-                        Wrap(
-                          spacing: 7,
-                          runSpacing: 3,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: color.withValues(alpha: .13),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Text(
-                                item.topic,
-                                style: TextStyle(
-                                  color: color,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            if (item.summary.isNotEmpty)
-                              Text(
-                                item.summary,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppConstants.mutedText,
-                                  fontSize: 11,
-                                ),
-                              ),
-                          ],
+                      ),
+                      if (item.imageUrl != null) ...[
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: LearningContentImage(
+                            imageUrl: item.imageUrl,
+                            height: 190,
+                          ),
                         ),
                       ],
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    key: ValueKey('grammar-bookmark-${item.id}'),
-                    tooltip: isBookmarked ? 'বুকমার্ক সরান' : 'বুকমার্ক করুন',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: onToggleBookmark,
-                    icon: Icon(
-                      isBookmarked
-                          ? Icons.bookmark_rounded
-                          : Icons.bookmark_border_rounded,
-                      color: isBookmarked
-                          ? const Color(0xFF118F7D)
-                          : AppConstants.mutedText,
-                      size: 19,
-                    ),
-                  ),
-                  Icon(
-                    isExpanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    color: const Color(0xFF118F7D),
-                  ),
-                ],
-              ),
-            ),
+                ),
+              ],
+            ],
           ),
-          if (isExpanded) ...[
-            const Divider(height: 1, indent: 14, endIndent: 14),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF2F5F2),
-                      border: Border.all(color: const Color(0xFFE6ECE8)),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Text(
-                      item.content,
-                      style: const TextStyle(
-                        color: AppConstants.primary,
-                        height: 1.6,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-                  if (item.imageUrl != null) ...[
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: LearningContentImage(
-                        imageUrl: item.imageUrl,
-                        height: 190,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
+        ),
+        if (isExpanded && showAd) const LearningInlineAdBanner(),
+      ],
     );
   }
 }

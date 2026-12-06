@@ -7,7 +7,7 @@
 </IfModule>
 
 <IfModule mod_headers.c>
-  <Files "exam-ad.html">
+  <FilesMatch "^(exam-ad|desktop-leaderboard-ad)\.html$">
     Header always set Content-Security-Policy "sandbox allow-scripts allow-same-origin allow-popups allow-top-navigation-by-user-activation"
-  </Files>
+  </FilesMatch>
 </IfModule>

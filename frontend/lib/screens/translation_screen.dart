@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../providers/providers.dart';
 import '../services/services.dart';
 import '../widgets/brand_navigation.dart';
+import '../widgets/learning_inline_ad_banner.dart';
 import '../services/speech_service.dart';
 import '../widgets/speech_playback_button.dart';
 
@@ -46,7 +47,9 @@ class _TranslationScreenState extends State<TranslationScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Translation', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    Text('Translation',
+                        style: TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w700)),
                     SizedBox(height: 12),
                     CircularProgressIndicator(),
                   ],
@@ -58,7 +61,9 @@ class _TranslationScreenState extends State<TranslationScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Translation', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    Text('Translation',
+                        style: TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w700)),
                     SizedBox(height: 8),
                     Text('Translation content লোড করা যায়নি'),
                   ],
@@ -73,66 +78,67 @@ class _TranslationScreenState extends State<TranslationScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 900),
                 child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const _TranslationHeader(),
-                const SizedBox(height: 16),
-                SegmentedButton<_TranslationDirection>(
-                  segments: const [
-                    ButtonSegment(
-                      value: _TranslationDirection.banglaToEnglish,
-                      icon: Icon(Icons.translate),
-                      label: Text('বাংলা → English'),
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    const _TranslationHeader(),
+                    const SizedBox(height: 16),
+                    SegmentedButton<_TranslationDirection>(
+                      segments: const [
+                        ButtonSegment(
+                          value: _TranslationDirection.banglaToEnglish,
+                          icon: Icon(Icons.translate),
+                          label: Text('বাংলা → English'),
+                        ),
+                        ButtonSegment(
+                          value: _TranslationDirection.englishToBangla,
+                          icon: Icon(Icons.g_translate),
+                          label: Text('English → বাংলা'),
+                        ),
+                      ],
+                      selected: {_direction},
+                      onSelectionChanged: (value) =>
+                          setState(() => _direction = value.first),
                     ),
-                    ButtonSegment(
-                      value: _TranslationDirection.englishToBangla,
-                      icon: Icon(Icons.g_translate),
-                      label: Text('English → বাংলা'),
+                    const SizedBox(height: 12),
+                    SegmentedButton<_TranslationMode>(
+                      segments: const [
+                        ButtonSegment(
+                          value: _TranslationMode.read,
+                          icon: Icon(Icons.menu_book_outlined),
+                          label: Text('Read mode'),
+                        ),
+                        ButtonSegment(
+                          value: _TranslationMode.exam,
+                          icon: Icon(Icons.edit_note_outlined),
+                          label: Text('Exam mode'),
+                        ),
+                      ],
+                      selected: {_mode},
+                      onSelectionChanged: (value) =>
+                          setState(() => _mode = value.first),
                     ),
+                    const SizedBox(height: 16),
+                    if (exercises.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(28),
+                        child: Center(
+                            child: Text('এখনো কোনো translation যোগ করা হয়নি।')),
+                      )
+                    else
+                      for (var index = 0; index < exercises.length; index++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _TranslationCard(
+                            key: ValueKey(
+                                '${_mode.name}-${_direction.name}-$index'),
+                            number: index + 1,
+                            showAd: shouldShowLearningAd(index),
+                            exercise: exercises[index],
+                            direction: _direction,
+                            mode: _mode,
+                          ),
+                        ),
                   ],
-                  selected: {_direction},
-                  onSelectionChanged: (value) =>
-                      setState(() => _direction = value.first),
-                ),
-                const SizedBox(height: 12),
-                SegmentedButton<_TranslationMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: _TranslationMode.read,
-                      icon: Icon(Icons.menu_book_outlined),
-                      label: Text('Read mode'),
-                    ),
-                    ButtonSegment(
-                      value: _TranslationMode.exam,
-                      icon: Icon(Icons.edit_note_outlined),
-                      label: Text('Exam mode'),
-                    ),
-                  ],
-                  selected: {_mode},
-                  onSelectionChanged: (value) =>
-                      setState(() => _mode = value.first),
-                ),
-                const SizedBox(height: 16),
-                if (exercises.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(28),
-                    child: Center(
-                        child: Text('এখনো কোনো translation যোগ করা হয়নি।')),
-                  )
-                else
-                  for (var index = 0; index < exercises.length; index++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _TranslationCard(
-                        key: ValueKey(
-                            '${_mode.name}-${_direction.name}-$index'),
-                        number: index + 1,
-                        exercise: exercises[index],
-                        direction: _direction,
-                        mode: _mode,
-                      ),
-                    ),
-            ],
                 ),
               ),
             );
@@ -195,6 +201,7 @@ class _TranslationHeader extends StatelessWidget {
 class _TranslationCard extends StatefulWidget {
   const _TranslationCard({
     required this.number,
+    required this.showAd,
     required this.exercise,
     required this.direction,
     required this.mode,
@@ -202,6 +209,7 @@ class _TranslationCard extends StatefulWidget {
   });
 
   final int number;
+  final bool showAd;
   final _TranslationExercise exercise;
   final _TranslationDirection direction;
   final _TranslationMode mode;
@@ -237,88 +245,97 @@ class _TranslationCardState extends State<_TranslationCard> {
   }
 
   @override
-  Widget build(BuildContext context) => Card(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${widget.number}.',
-                      style: const TextStyle(
-                          color: AppConstants.mutedText,
-                          fontWeight: FontWeight.w700)),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(widget.exercise.topic,
-                        style: const TextStyle(
-                            color: AppConstants.primary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700)),
+                  Row(
+                    children: [
+                      Text('${widget.number}.',
+                          style: const TextStyle(
+                              color: AppConstants.mutedText,
+                              fontWeight: FontWeight.w700)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(widget.exercise.topic,
+                            style: const TextStyle(
+                                color: AppConstants.primary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700)),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(_prompt,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w700, height: 1.4)),
-              Align(
-                alignment: Alignment.centerRight,
-                child: SpeechPlaybackButton(
-                  label: 'প্রশ্ন শুনুন',
-                  segments: [
-                    SpeechSegment(text: _prompt),
-                    if (widget.mode == _TranslationMode.read)
-                      SpeechSegment(text: _answer),
-                  ],
-                ),
-              ),
-              if (widget.mode == _TranslationMode.read) ...[
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F4),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(_answer, style: const TextStyle(height: 1.4)),
-                ),
-              ] else ...[
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _answerController,
-                  onChanged: (_) => setState(() => _isCorrect = null),
-                  minLines: 1,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    hintText: 'আপনার অনুবাদ লিখুন',
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      tooltip: 'উত্তর জমা দিন',
-                      onPressed: _checkAnswer,
-                      icon: const Icon(Icons.send_outlined),
-                    ),
-                  ),
-                ),
-                if (_isCorrect != null) ...[
                   const SizedBox(height: 8),
-                  Text(
-                    _isCorrect! ? 'সঠিক উত্তর' : 'আবার চেষ্টা করুন',
-                    style: TextStyle(
-                      color: _isCorrect!
-                          ? const Color(0xFF24734C)
-                          : AppConstants.accent,
-                      fontWeight: FontWeight.w700,
+                  Text(_prompt,
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          height: 1.4)),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: SpeechPlaybackButton(
+                      label: 'প্রশ্ন শুনুন',
+                      segments: [
+                        SpeechSegment(text: _prompt),
+                        if (widget.mode == _TranslationMode.read)
+                          SpeechSegment(text: _answer),
+                      ],
                     ),
                   ),
+                  if (widget.mode == _TranslationMode.read) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F4),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(_answer, style: const TextStyle(height: 1.4)),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _answerController,
+                      onChanged: (_) => setState(() => _isCorrect = null),
+                      minLines: 1,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        hintText: 'আপনার অনুবাদ লিখুন',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          tooltip: 'উত্তর জমা দিন',
+                          onPressed: _checkAnswer,
+                          icon: const Icon(Icons.send_outlined),
+                        ),
+                      ),
+                    ),
+                    if (_isCorrect != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _isCorrect! ? 'সঠিক উত্তর' : 'আবার চেষ্টা করুন',
+                        style: TextStyle(
+                          color: _isCorrect!
+                              ? const Color(0xFF24734C)
+                              : AppConstants.accent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
-              ],
-            ],
+              ),
+            ),
           ),
-        ),
+          if (widget.showAd) const LearningInlineAdBanner(),
+        ],
       );
 }

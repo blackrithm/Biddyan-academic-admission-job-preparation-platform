@@ -6,6 +6,7 @@ import '../providers/providers.dart';
 import '../services/services.dart';
 import '../services/bookmark_service.dart';
 import '../widgets/brand_navigation.dart';
+import '../widgets/learning_inline_ad_banner.dart';
 
 enum _EnglishSection { englishList, phrases }
 
@@ -61,7 +62,9 @@ class _EnglishListScreenState extends State<EnglishListScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('English List', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    Text('English List',
+                        style: TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w700)),
                     SizedBox(height: 12),
                     CircularProgressIndicator(),
                   ],
@@ -73,7 +76,9 @@ class _EnglishListScreenState extends State<EnglishListScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('English List', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    Text('English List',
+                        style: TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w700)),
                     SizedBox(height: 8),
                     Text('English Booster লোড করা যায়নি'),
                   ],
@@ -306,6 +311,7 @@ class _EnglishListScreenState extends State<EnglishListScreen> {
                                             '${_mode.name}-${entry.id}'),
                                         number: index + 1,
                                         entry: entry,
+                                        showAd: shouldShowLearningAd(index),
                                         mode: _mode,
                                         isExpanded: _isExpanded(entry, index),
                                         isBookmarked:
@@ -614,6 +620,7 @@ class _EnglishEntryCard extends StatefulWidget {
   const _EnglishEntryCard({
     required this.number,
     required this.entry,
+    required this.showAd,
     required this.mode,
     required this.isExpanded,
     required this.isBookmarked,
@@ -626,6 +633,7 @@ class _EnglishEntryCard extends StatefulWidget {
 
   final int number;
   final _EnglishEntry entry;
+  final bool showAd;
   final _EnglishMode mode;
   final bool isExpanded;
   final bool isBookmarked;
@@ -655,179 +663,189 @@ class _EnglishEntryCardState extends State<_EnglishEntryCard> {
   }
 
   @override
-  Widget build(BuildContext context) => Card(
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: widget.isExpanded
-                ? const Color(0xFF118F7D)
-                : const Color(0xFFE5EBE8),
-            width: widget.isExpanded ? 1 : .7,
-          ),
-        ),
-        child: Column(
-          children: [
-            InkWell(
-              onTap: widget.onToggleExpansion,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                child: Row(
-                  children: [
-                    _ExerciseMark(
-                      number: widget.number,
-                      topic: widget.entry.topic,
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 7,
-                            runSpacing: 4,
-                            children: [
-                              Text(
-                                widget.entry.title,
-                                style: const TextStyle(
-                                  color: AppConstants.primary,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              if (widget.checkedAnswer != null)
-                                _AnswerStatus(correct: widget.checkedAnswer!),
-                            ],
-                          ),
-                          const SizedBox(height: 5),
-                          Wrap(
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 7,
-                            runSpacing: 3,
-                            children: [
-                              _TopicBadge(topic: widget.entry.topic),
-                              Text(
-                                widget.entry.prompt,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppConstants.mutedText,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton(
-                      key: ValueKey('english-bookmark-${widget.entry.id}'),
-                      tooltip: widget.isBookmarked
-                          ? 'বুকমার্ক সরান'
-                          : 'বুকমার্ক করুন',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: widget.onToggleBookmark,
-                      icon: Icon(
-                        widget.isBookmarked
-                            ? Icons.bookmark_rounded
-                            : Icons.bookmark_border_rounded,
-                        color: widget.isBookmarked
-                            ? const Color(0xFF118F7D)
-                            : AppConstants.mutedText,
-                        size: 19,
-                      ),
-                    ),
-                    Icon(
-                      widget.isExpanded
-                          ? Icons.keyboard_arrow_up
-                          : Icons.keyboard_arrow_down,
-                      color: const Color(0xFF118F7D),
-                    ),
-                  ],
-                ),
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Card(
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(
+                color: widget.isExpanded
+                    ? const Color(0xFF118F7D)
+                    : const Color(0xFFE5EBE8),
+                width: widget.isExpanded ? 1 : .7,
               ),
             ),
-            if (widget.isExpanded) ...[
-              const Divider(height: 1, indent: 14, endIndent: 14),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _PromptPanel(prompt: widget.entry.prompt),
-                    const SizedBox(height: 9),
-                    if (widget.mode == _EnglishMode.read)
-                      _ReadAnswer(entry: widget.entry)
-                    else ...[
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              key:
-                                  ValueKey('english-answer-${widget.entry.id}'),
-                              controller: _answerController,
-                              onChanged: (_) => widget.onAnswerChecked(null),
-                              onSubmitted: (_) => _checkAnswer(),
-                              decoration: const InputDecoration(
-                                hintText: 'এখানে উত্তর লিখুন...',
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 13,
-                                  vertical: 12,
+            child: Column(
+              children: [
+                InkWell(
+                  onTap: widget.onToggleExpansion,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 11),
+                    child: Row(
+                      children: [
+                        _ExerciseMark(
+                          number: widget.number,
+                          topic: widget.entry.topic,
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 7,
+                                runSpacing: 4,
+                                children: [
+                                  Text(
+                                    widget.entry.title,
+                                    style: const TextStyle(
+                                      color: AppConstants.primary,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  if (widget.checkedAnswer != null)
+                                    _AnswerStatus(
+                                        correct: widget.checkedAnswer!),
+                                ],
+                              ),
+                              const SizedBox(height: 5),
+                              Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 7,
+                                runSpacing: 3,
+                                children: [
+                                  _TopicBadge(topic: widget.entry.topic),
+                                  Text(
+                                    widget.entry.prompt,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppConstants.mutedText,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          key: ValueKey('english-bookmark-${widget.entry.id}'),
+                          tooltip: widget.isBookmarked
+                              ? 'বুকমার্ক সরান'
+                              : 'বুকমার্ক করুন',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: widget.onToggleBookmark,
+                          icon: Icon(
+                            widget.isBookmarked
+                                ? Icons.bookmark_rounded
+                                : Icons.bookmark_border_rounded,
+                            color: widget.isBookmarked
+                                ? const Color(0xFF118F7D)
+                                : AppConstants.mutedText,
+                            size: 19,
+                          ),
+                        ),
+                        Icon(
+                          widget.isExpanded
+                              ? Icons.keyboard_arrow_up
+                              : Icons.keyboard_arrow_down,
+                          color: const Color(0xFF118F7D),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (widget.isExpanded) ...[
+                  const Divider(height: 1, indent: 14, endIndent: 14),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _PromptPanel(prompt: widget.entry.prompt),
+                        const SizedBox(height: 9),
+                        if (widget.mode == _EnglishMode.read)
+                          _ReadAnswer(entry: widget.entry)
+                        else ...[
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  key: ValueKey(
+                                      'english-answer-${widget.entry.id}'),
+                                  controller: _answerController,
+                                  onChanged: (_) =>
+                                      widget.onAnswerChecked(null),
+                                  onSubmitted: (_) => _checkAnswer(),
+                                  decoration: const InputDecoration(
+                                    hintText: 'এখানে উত্তর লিখুন...',
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 13,
+                                      vertical: 12,
+                                    ),
+                                  ),
                                 ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton.icon(
+                                onPressed: _checkAnswer,
+                                icon: const Icon(Icons.check_rounded, size: 17),
+                                label: const Text('Check'),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 48),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 13),
+                                  backgroundColor: const Color(0xFF118F7D),
+                                  foregroundColor: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (widget.checkedAnswer != null) ...[
+                            const SizedBox(height: 9),
+                            _AnswerStatus(
+                              correct: widget.checkedAnswer!,
+                              expanded: true,
+                            ),
+                          ],
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: () => setState(
+                                () => _showAnswer = !_showAnswer,
+                              ),
+                              icon: Icon(
+                                _showAnswer
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                                size: 16,
+                              ),
+                              label: Text(
+                                _showAnswer ? 'উত্তর লুকান' : 'উত্তর দেখুন',
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          FilledButton.icon(
-                            onPressed: _checkAnswer,
-                            icon: const Icon(Icons.check_rounded, size: 17),
-                            label: const Text('Check'),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 48),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 13),
-                              backgroundColor: const Color(0xFF118F7D),
-                              foregroundColor: Colors.white,
-                            ),
-                          ),
+                          if (_showAnswer) _ReadAnswer(entry: widget.entry),
                         ],
-                      ),
-                      if (widget.checkedAnswer != null) ...[
-                        const SizedBox(height: 9),
-                        _AnswerStatus(
-                          correct: widget.checkedAnswer!,
-                          expanded: true,
-                        ),
                       ],
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () => setState(
-                            () => _showAnswer = !_showAnswer,
-                          ),
-                          icon: Icon(
-                            _showAnswer
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                            size: 16,
-                          ),
-                          label: Text(
-                            _showAnswer ? 'উত্তর লুকান' : 'উত্তর দেখুন',
-                          ),
-                        ),
-                      ),
-                      if (_showAnswer) _ReadAnswer(entry: widget.entry),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (widget.isExpanded && widget.showAd)
+            const LearningInlineAdBanner(),
+        ],
       );
 }
 

@@ -193,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: Colors.white,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
               ),
-              clipBehavior: Clip.antiAlias,
+              clipBehavior: Clip.none,
               child: Column(
                 children: [
                   Container(
@@ -397,7 +397,7 @@ class _HomeScreenState extends State<HomeScreen> {
               color: Color(0x1409281E), blurRadius: 22, offset: Offset(0, 6)),
         ],
       ),
-      clipBehavior: Clip.antiAlias,
+      clipBehavior: Clip.none,
       child: selected == null
           ? _EmptyPanel(data: data, onPick: _pick)
           : DistrictSheet(

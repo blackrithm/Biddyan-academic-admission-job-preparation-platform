@@ -8,6 +8,7 @@ import '../providers/providers.dart';
 import '../services/services.dart';
 import '../services/speech_service.dart';
 import '../widgets/brand_navigation.dart';
+import '../widgets/learning_inline_ad_banner.dart';
 
 enum _VocabularyLayout { list, grid }
 
@@ -56,7 +57,9 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('শব্দভান্ডার', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    Text('শব্দভান্ডার',
+                        style: TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w700)),
                     SizedBox(height: 12),
                     CircularProgressIndicator(),
                   ],
@@ -68,7 +71,9 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('শব্দভান্ডার', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    Text('শব্দভান্ডার',
+                        style: TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w700)),
                     SizedBox(height: 8),
                     Text('Vocabulary লোড করা যায়নি'),
                   ],
@@ -127,7 +132,8 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                                       setState(() => _query = value),
                                   textInputAction: TextInputAction.search,
                                   decoration: InputDecoration(
-                                    hintText: 'শব্দ বা বাংলা অর্থ দিয়ে খুঁজুন...',
+                                    hintText:
+                                        'শব্দ বা বাংলা অর্থ দিয়ে খুঁজুন...',
                                     prefixIcon: const Icon(Icons.search),
                                     suffixIcon: _query.isEmpty
                                         ? null
@@ -247,9 +253,7 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                                     size: 18,
                                   ),
                                   label: Text(
-                                    allVisibleExpanded
-                                        ? 'সব বন্ধ'
-                                        : 'সব খুলুন',
+                                    allVisibleExpanded ? 'সব বন্ধ' : 'সব খুলুন',
                                   ),
                                 ),
                             ],
@@ -271,11 +275,13 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                                             key: ValueKey(
                                                 'vocabulary-word-${word.id}'),
                                             entry: word,
-                                            isFavorite: _favoriteIds
-                                                .contains(word.id),
+                                            showAd: shouldShowLearningAd(index),
+                                            isFavorite:
+                                                _favoriteIds.contains(word.id),
                                             isExpanded:
                                                 _expandedIds.contains(word.id),
-                                            onToggleFavorite: () => setState(() {
+                                            onToggleFavorite: () =>
+                                                setState(() {
                                               if (!_favoriteIds.add(word.id)) {
                                                 _favoriteIds.remove(word.id);
                                               }
@@ -303,11 +309,13 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                                                 'vocabulary-word-${word.id}'),
                                             entry: word,
                                             isGrid: true,
-                                            isFavorite: _favoriteIds
-                                                .contains(word.id),
+                                            showAd: shouldShowLearningAd(index),
+                                            isFavorite:
+                                                _favoriteIds.contains(word.id),
                                             isExpanded:
                                                 _expandedIds.contains(word.id),
-                                            onToggleFavorite: () => setState(() {
+                                            onToggleFavorite: () =>
+                                                setState(() {
                                               if (!_favoriteIds.add(word.id)) {
                                                 _favoriteIds.remove(word.id);
                                               }
@@ -361,9 +369,8 @@ class _FilterPill extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: selected
-                    ? AppConstants.primary
-                    : const Color(0xFFE2E8E5),
+                color:
+                    selected ? AppConstants.primary : const Color(0xFFE2E8E5),
               ),
             ),
             child: Text(
@@ -399,14 +406,13 @@ class _VocabularyWord {
   final String antonyms;
   final String sentence;
 
-  factory _VocabularyWord.fromContent(LearningContent item) =>
-      _VocabularyWord(
+  factory _VocabularyWord.fromContent(LearningContent item) => _VocabularyWord(
         id: item.id,
         word: item.title,
         meaning: item.summary,
         partOfSpeech: item.metadata['partOfSpeech']?.toString() ??
-          item.metadata['part_of_speech']?.toString() ??
-          '',
+            item.metadata['part_of_speech']?.toString() ??
+            '',
         synonyms: item.metadata['synonyms']?.toString() ?? '',
         antonyms: item.metadata['antonyms']?.toString() ?? '',
         sentence: item.content,
@@ -452,6 +458,7 @@ class _VocabularyEntry extends StatelessWidget {
     required this.isExpanded,
     required this.onToggleFavorite,
     required this.onToggleExpansion,
+    this.showAd = false,
     this.isGrid = false,
   });
 
@@ -459,19 +466,29 @@ class _VocabularyEntry extends StatelessWidget {
   final bool isFavorite;
   final bool isExpanded;
   final bool isGrid;
+  final bool showAd;
   final VoidCallback onToggleFavorite;
   final VoidCallback onToggleExpansion;
 
   @override
-  Widget build(BuildContext context) => Card(
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onToggleExpansion,
-          child: Padding(
-            padding: EdgeInsets.all(isGrid ? 15 : 12),
-            child: isGrid ? _buildGridEntry(context) : _buildListEntry(context),
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onToggleExpansion,
+              child: Padding(
+                padding: EdgeInsets.all(isGrid ? 15 : 12),
+                child: isGrid
+                    ? _buildGridEntry(context)
+                    : _buildListEntry(context),
+              ),
+            ),
           ),
-        ),
+          if (!isGrid && isExpanded && showAd) const LearningInlineAdBanner(),
+        ],
       );
 
   Widget _buildListEntry(BuildContext context) => Column(
@@ -487,7 +504,9 @@ class _VocabularyEntry extends StatelessWidget {
                 onToggleFavorite: onToggleFavorite,
               ),
               Icon(
-                isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                isExpanded
+                    ? Icons.keyboard_arrow_up
+                    : Icons.keyboard_arrow_down,
                 color: AppConstants.mutedText,
               ),
             ],
@@ -538,7 +557,15 @@ class _VocabularyEntry extends StatelessWidget {
           const SizedBox(height: 4),
           Expanded(
             child: isExpanded
-                ? SingleChildScrollView(child: _WordDetails(entry: entry))
+                ? SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _WordDetails(entry: entry),
+                        if (showAd) const LearningInlineAdBanner(),
+                      ],
+                    ),
+                  )
                 : Center(
                     child: Text(
                       entry.meaning.isEmpty

@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/district.dart';
 import '../theme/app_theme.dart';
 import '../utils/bn.dart';
+import '../../widgets/learning_inline_ad_banner.dart';
 import 'bd_map.dart';
 
 /// একটি জেলার বিস্তারিত তথ্যপ্যানেল (ওয়েব ডেমোর ডান পাশের কার্ডের সমতুল্য)।
@@ -38,13 +39,8 @@ class _DistrictSheetState extends State<DistrictSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: ListView(
-            controller: widget.scrollController,
-            padding: EdgeInsets.zero,
-            children: [
-              // ---------- হেডার ----------
-              Stack(
+        // ---------- হেডার ----------
+        Stack(
                 children: [
                   Container(
                     padding: const EdgeInsets.fromLTRB(22, 20, 18, 16),
@@ -114,6 +110,13 @@ class _DistrictSheetState extends State<DistrictSheet> {
                 ],
               ),
 
+        const LearningInlineAdBanner(),
+        Expanded(
+          child: ListView(
+            controller: widget.scrollController,
+            padding: EdgeInsets.zero,
+            clipBehavior: Clip.none,
+            children: [
               // ---------- পরিসংখ্যান ----------
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),

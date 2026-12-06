@@ -285,141 +285,58 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
         ],
         _SectionTitle(title: 'পরীক্ষা সেকশন', color: AppConstants.primary),
         const SizedBox(height: 8),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.event_note, color: AppConstants.primary),
-            title: const Row(
-              children: [
-                Expanded(
-                  child: Text('Exam Calendar', maxLines: 1),
-                ),
-                SizedBox(width: 8),
-                _LiveBadge(),
-              ],
-            ),
-            subtitle: const Text('Live, Upcoming ও Past exams'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/exam-calendar'),
-          ),
+        _MobileExamActionCard(
+          icon: Icons.event_note_outlined,
+          title: 'Exam Calendar',
+          subtitle: 'Live, Upcoming ও Past exams',
+          badge: const _LiveBadge(),
+          onTap: () => context.push('/exam-calendar'),
         ),
         const SizedBox(height: 8),
-        Card(
-          color: const Color(0xFFE8F3F1),
-          child: ListTile(
-            leading: const CircleAvatar(
-              backgroundColor: AppConstants.primary,
-              child: Icon(Icons.auto_graph, color: Colors.white),
-            ),
-            title: const Row(
-              children: [
-                Expanded(
-                  child: Text('Make Dynamic Exam',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
-                ),
-                SizedBox(width: 8),
-                _UnlimitedBadge(),
-              ],
-            ),
-            subtitle: const Text(
-                'এক্সাম বানাও বন্ধুদের শেয়ার করে র‍্যাঙ্ক দেখ'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _openExamCreator,
-          ),
+        _MobileExamActionCard(
+          icon: Icons.auto_graph,
+          title: 'Make Dynamic Exam',
+          subtitle: 'এক্সাম বানাও বন্ধুদের শেয়ার করে র‍্যাঙ্ক দেখ',
+          badge: const _UnlimitedBadge(),
+          accent: AppConstants.accent,
+          backgroundColor: const Color(0xFFE8F3F1),
+          onTap: _openExamCreator,
         ),
         const SizedBox(height: 8),
-        Card(
-          color: const Color(0xFFE8F3F1),
-          child: Column(
-            children: [
-              ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: AppConstants.primary,
-                  child: Icon(Icons.groups_outlined, color: Colors.white),
-                ),
-                title: const Row(
-                  children: [
-                    Expanded(
-                      child: Text('এক্সাম ব্যাচে যোগ দিন',
-                          style: TextStyle(fontWeight: FontWeight.w800)),
-                    ),
-                    SizedBox(width: 8),
-                    _FreeBadge(),
-                  ],
-                ),
-                subtitle: const Text(''),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/exam-batches'),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _HomeShortcutButton(
-                        label: 'Your Enrolled Batch',
-                        onPressed: _openExamBatchEnrollments,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _HomeShortcutButton(
-                        label: 'Add New Batch',
-                        onPressed: () => context.push('/exam-batches'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        _MobileExamActionCard(
+          icon: Icons.groups_outlined,
+          title: 'এক্সাম ব্যাচে যোগ দিন',
+          badge: const _FreeBadge(),
+          backgroundColor: const Color(0xFFE8F3F1),
+          onTap: () => context.push('/exam-batches'),
+          shortcuts: [
+            _HomeShortcutButton(
+              label: 'Your Enrolled Batch',
+              onPressed: _openExamBatchEnrollments,
+            ),
+            _HomeShortcutButton(
+              label: 'Add New Batch',
+              onPressed: () => context.push('/exam-batches'),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
-        Card(
-          color: const Color(0xFFE8F3F1),
-          child: Column(
-            children: [
-              ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: AppConstants.primary,
-                  child: Icon(Icons.play_circle_outline, color: Colors.white),
-                ),
-                title: const Row(
-                  children: [
-                    Expanded(
-                      child: Text('ভিডিও কোর্স',
-                          style: TextStyle(fontWeight: FontWeight.w800)),
-                    ),
-                    SizedBox(width: 8),
-                    _FreeBadge(),
-                  ],
-                ),
-                subtitle:
-                    const Text(''),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/courses'),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _HomeShortcutButton(
-                        label: 'Your Enrolled Course',
-                        onPressed: _openCourseEnrollments,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _HomeShortcutButton(
-                        label: 'Add New Course',
-                        onPressed: () => context.push('/courses'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        _MobileExamActionCard(
+          icon: Icons.play_circle_outline,
+          title: 'ভিডিও কোর্স',
+          badge: const _FreeBadge(),
+          backgroundColor: const Color(0xFFE8F3F1),
+          onTap: () => context.push('/courses'),
+          shortcuts: [
+            _HomeShortcutButton(
+              label: 'Your Enrolled Course',
+              onPressed: _openCourseEnrollments,
+            ),
+            _HomeShortcutButton(
+              label: 'Add New Course',
+              onPressed: () => context.push('/courses'),
+            ),
+          ],
         ),
         _SectionTitle(
             title: 'সেলফ স্টাডি & প্রশ্নব্যাংক', color: AppConstants.primary),
@@ -451,20 +368,12 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
           items: _preparationCategories,
           onTap: (title) => _openPreparationCategory(context, title),
         ),
-        if (kIsWeb) ...[
-          const SizedBox(height: 12),
-          const Center(child: _HomeBannerAd()),
-        ],
       ],
     );
 
     final examContent = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (kIsWeb) ...[
-          const Center(child: _HomeBannerAd()),
-          const SizedBox(height: 12),
-        ],
         _SectionTitle(title: 'পরীক্ষা সেকশন', color: AppConstants.primary),
         const SizedBox(height: 10),
         _DesktopActionCard(
@@ -526,78 +435,6 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(32, 28, 32, 40),
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
-          decoration: BoxDecoration(
-            color: AppConstants.primary,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x1A00343A),
-                blurRadius: 22,
-                offset: Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'আপনার প্রস্তুতি, এক জায়গায়',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        height: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'পড়ুন, অনুশীলন করুন, আর নিজের অগ্রগতি যাচাই করুন।',
-                      style: TextStyle(
-                        color: Color(0xFFD8E8E6),
-                        fontSize: 15,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: _openExamCreator,
-                      icon: const Icon(Icons.add),
-                      label: const Text('পরীক্ষা তৈরি করুন'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppConstants.primary,
-                        minimumSize: const Size(210, 48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 24),
-              Container(
-                width: 116,
-                height: 116,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF24575A),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: const Icon(
-                  Icons.auto_stories_outlined,
-                  color: Colors.white,
-                  size: 56,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 36),
         if (width >= 1020)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -611,6 +448,10 @@ class _DashboardHomeState extends ConsumerState<_DashboardHome> {
           examContent,
           const SizedBox(height: 28),
           studyContent,
+        ],
+        if (width >= 1020 && kIsWeb) ...[
+          const SizedBox(height: 20),
+          const Center(child: _DesktopLeaderboardAd()),
         ],
       ],
     );
@@ -761,6 +602,113 @@ class _HomeShortcutButton extends StatelessWidget {
           softWrap: false,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
+        ),
+      );
+}
+
+class _MobileExamActionCard extends StatelessWidget {
+  const _MobileExamActionCard({
+    required this.icon,
+    required this.title,
+    required this.badge,
+    required this.onTap,
+    this.subtitle,
+    this.accent = AppConstants.primary,
+    this.backgroundColor = Colors.white,
+    this.shortcuts = const [],
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget badge;
+  final VoidCallback onTap;
+  final Color accent;
+  final Color backgroundColor;
+  final List<Widget> shortcuts;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        margin: EdgeInsets.zero,
+        color: backgroundColor,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(icon, color: accent, size: 20),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              badge,
+                            ],
+                          ),
+                          if (subtitle?.isNotEmpty == true) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppConstants.mutedText,
+                                fontSize: 11,
+                                height: 1.2,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.chevron_right, color: accent, size: 20),
+                  ],
+                ),
+              ),
+            ),
+            if (shortcuts.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 9),
+                child: Row(
+                  children: [
+                    for (var index = 0; index < shortcuts.length; index++) ...[
+                      if (index > 0) const SizedBox(width: 8),
+                      Expanded(child: shortcuts[index]),
+                    ],
+                  ],
+                ),
+              ),
+          ],
         ),
       );
 }
@@ -3050,6 +2998,47 @@ class _HomeBannerAdState extends State<_HomeBannerAd> {
       child: ClipRect(child: HtmlElementView(viewType: _viewType)),
     );
   }
+}
+
+class _DesktopLeaderboardAd extends StatefulWidget {
+  const _DesktopLeaderboardAd();
+
+  @override
+  State<_DesktopLeaderboardAd> createState() => _DesktopLeaderboardAdState();
+}
+
+class _DesktopLeaderboardAdState extends State<_DesktopLeaderboardAd> {
+  static int _nextViewId = 0;
+  late final String _viewType;
+
+  @override
+  void initState() {
+    super.initState();
+    _viewType = 'desktop-leaderboard-ad-${_nextViewId++}';
+    ui_web.platformViewRegistry.registerViewFactory(_viewType, (viewId) {
+      final iframe = web.HTMLIFrameElement()
+        ..title = 'Advertisement'
+        ..src = Uri.base.resolve('/desktop-leaderboard-ad.html?v=1').toString()
+        ..style.border = '0'
+        ..style.width = '728px'
+        ..style.height = '90px'
+        ..style.display = 'block'
+        ..style.overflow = 'hidden'
+        ..setAttribute('scrolling', 'no')
+        ..setAttribute(
+          'sandbox',
+          'allow-scripts allow-same-origin allow-popups allow-top-navigation-by-user-activation',
+        );
+      return iframe;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 728,
+        height: 90,
+        child: HtmlElementView(viewType: _viewType),
+      );
 }
 
 class _SocialButton extends StatelessWidget {

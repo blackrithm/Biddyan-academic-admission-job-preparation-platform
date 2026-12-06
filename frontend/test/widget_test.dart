@@ -44,9 +44,17 @@ import 'package:biddyan/services/speech_service.dart';
 import 'package:biddyan/services/course_service.dart';
 import 'package:biddyan/services/services.dart';
 import 'package:biddyan/widgets/brand_navigation.dart';
+import 'package:biddyan/widgets/learning_inline_ad_banner.dart';
 import 'package:biddyan/widgets/video_embed.dart';
 
 void main() {
+  test('Learning ads show after items 1, 6, 11, and 16', () {
+    final adIndexes = List.generate(16, (index) => index)
+        .where(shouldShowLearningAd);
+
+    expect(adIndexes, [0, 5, 10, 15]);
+  });
+
   testWidgets('Course module exam supports bulk MCQ import and bank picker',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(900, 1000));
